@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import { useToast } from './lib/toast';
 import { sendWhatsAppMessage } from './lib/whatsapp';
-import { getMistralApiKey } from './lib/mistral';
+import { getGroqApiKey } from './lib/groq';
 
 const RelatorioBoletimPro: React.FC = () => {
   const { toast } = useToast();
@@ -82,9 +82,9 @@ const RelatorioBoletimPro: React.FC = () => {
 
   const analyzeProductionMotivational = async (line: any) => {
     setLoadingAI(prev => ({ ...prev, [line.id]: true }));
-    const MISTRAL_API_KEY = await getMistralApiKey();
-    if (!MISTRAL_API_KEY) {
-      toast('Chave da Mistral não configurada. Vá em Configurações.', 'error');
+    const GROQ_API_KEY = await getGroqApiKey();
+    if (!GROQ_API_KEY) {
+      toast('Chave da Groq não configurada. Vá em Configurações.', 'error');
       setLoadingAI(prev => ({ ...prev, [line.id]: false }));
       return;
     }
@@ -111,11 +111,11 @@ const RelatorioBoletimPro: React.FC = () => {
     `;
 
     try {
-      const res = await fetch("https://api.mistral.ai/v1/chat/completions", {
+      const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${MISTRAL_API_KEY}` },
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${GROQ_API_KEY}` },
         body: JSON.stringify({
-          model: "open-mistral-7b",
+          model: "llama-3.1-8b-instant",
           messages: [{ role: "user", content: prompt }],
           temperature: 0.7
         })
