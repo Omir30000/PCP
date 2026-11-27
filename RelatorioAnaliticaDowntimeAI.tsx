@@ -234,7 +234,7 @@ Gere os insights estratégicos agora:`;
           "Authorization": `Bearer ${GROQ_API_KEY}`
         },
         body: JSON.stringify({
-          model: "llama-3.1-8b-instant",
+          model: "openai/gpt-oss-20b",
           messages: [{ role: "user", content: prompt }],
           temperature: 0.7
         })
@@ -563,7 +563,7 @@ Gere os insights estratégicos agora:`;
             )}
 
             <div className="mt-8 pt-6 border-t border-slate-100 flex justify-between items-center opacity-60">
-              <p className="text-[8px] font-bold text-slate-400 uppercase tracking-widest">Baseado no modelo llama-3.1-8b-instant (Groq)</p>
+              <p className="text-[8px] font-bold text-slate-400 uppercase tracking-widest">Baseado no modelo openai/gpt-oss-20b (Groq)</p>
               <div className="flex items-center gap-2">
                 <ShieldCheck className="w-3 h-3 text-emerald-500" />
                 <span className="text-[8px] font-black text-slate-500 uppercase tracking-widest">Nexus Verified Insights</span>
