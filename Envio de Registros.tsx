@@ -561,7 +561,7 @@ Escreva como um gestor de produção apresentando um briefing gerencial para a d
                     "Authorization": `Bearer ${apiKey}`
                 },
                 body: JSON.stringify({
-                    model: "openai/gpt-oss-20b",
+                    model: "minimaxai/minimax-m2.7",
                     messages: [{ role: "user", content: prompt }],
                     temperature: 0.7
                 })
