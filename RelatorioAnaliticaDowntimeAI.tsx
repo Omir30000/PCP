@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, Cell, PieChart, Pie, Legend } from 'recharts';
 import { useToast } from './lib/toast';
+import { getMistralApiKey } from './lib/mistral';
 
 const EmptyChartState = () => (
   <div className="h-full flex flex-col items-center justify-center text-slate-300">
@@ -155,7 +156,12 @@ const RelatorioAnaliticaDowntimeAI: React.FC = () => {
     setIsGeneratingInsights(true);
     setInsights('');
 
-    const MISTRAL_API_KEY = "VUM0jYdoE3DFV4txchjU70t0QiCir6sx";
+    const MISTRAL_API_KEY = await getMistralApiKey();
+    if (!MISTRAL_API_KEY) {
+      toast('Chave da Mistral não configurada. Vá em Configurações.', 'error');
+      setIsGeneratingInsights(false);
+      return;
+    }
 
     // Preparar dados específicos de downtime e turnos para a IA
     const performanceTurnos = ['1º Turno', '2º Turno'].map(t => {

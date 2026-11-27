@@ -27,8 +27,7 @@ import {
 import { RegistroProducao, Linha, Produto } from './types/database';
 import { useToast } from './lib/toast';
 import { sendWhatsAppMessage } from './lib/whatsapp';
-
-const MISTRAL_API_KEY = "VUM0jYdoE3DFV4txchjU70t0QiCir6sx";
+import { getMistralApiKey } from './lib/mistral';
 
 interface Contato {
     id: string;
@@ -524,6 +523,12 @@ const EnvioDeRegistros: React.FC = () => {
     const gerarMensagemIA = async (baseMsg: string) => {
         setIsGeneratingAI(true);
         try {
+            const apiKey = await getMistralApiKey();
+            if (!apiKey) {
+                toast('Chave da Mistral não configurada. Vá em Configurações.', 'error');
+                setIsGeneratingAI(false);
+                return;
+            }
             const prompt = `Você é um gestor de produção passando um briefing profissional para a diretoria. Escreva uma mensagem direta, objetiva e com tom de análise gerencial.
 
 REGRAS:
@@ -553,7 +558,7 @@ Escreva como um gestor de produção apresentando um briefing gerencial para a d
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
-                    "Authorization": `Bearer ${MISTRAL_API_KEY}`
+                    "Authorization": `Bearer ${apiKey}`
                 },
                 body: JSON.stringify({
                     model: "open-mistral-7b",

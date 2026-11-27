@@ -32,6 +32,7 @@ import Perfil from './Perfil';
 import Usuarios from './Usuarios';
 import AgendaContatos from './AgendaContatos';
 import BaseConhecimento from './BaseConhecimento';
+import Configuracoes from './Configuracoes';
 import { supabase } from './lib/supabase';
 import type { Session } from '@supabase/supabase-js';
 
@@ -69,7 +70,8 @@ import {
   Send,
   Droplets,
   Droplet,
-  Boxes
+  Boxes,
+  KeyRound
 } from 'lucide-react';
 
 type Tab =
@@ -102,7 +104,8 @@ type Tab =
   | 'perfil'
   | 'usuarios'
   | 'base_conhecimento'
-  | 'envio_registros';
+  | 'envio_registros'
+  | 'configuracoes';
 
 const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<Tab>('dashboard');
@@ -160,7 +163,7 @@ const App: React.FC = () => {
     const base = ['dashboard', 'registro', 'agenda', 'relatorio_registros', 'envio_registros', 'perfil', 'base_conhecimento'];
     const perms = new Set<string>(base);
     if (role === 'admin') {
-      ['kanban', 'vendas', 'dashboard_vendas', 'calendario_vendas', 'produtos', 'usuarios',
+      ['kanban', 'vendas', 'dashboard_vendas', 'calendario_vendas', 'produtos', 'usuarios', 'configuracoes',
        'analise_disponibilidade', 'relatorios', 'relatorio_boletim', 'top5_equipamentos',
        'relatorios_downtime', 'relatorios_downtime_horas', 'relatorio_downtime_tecnico',
        'analise_gargalos', 'relatorio_boletim_pro', 'relatorio_boletim_ai',

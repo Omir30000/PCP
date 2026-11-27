@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { useToast } from './lib/toast';
 import { sendWhatsAppMessage } from './lib/whatsapp';
+import { getMistralApiKey } from './lib/mistral';
 
 const RelatorioBoletimPro: React.FC = () => {
   const { toast } = useToast();
@@ -81,7 +82,12 @@ const RelatorioBoletimPro: React.FC = () => {
 
   const analyzeProductionMotivational = async (line: any) => {
     setLoadingAI(prev => ({ ...prev, [line.id]: true }));
-    const MISTRAL_API_KEY = "VUM0jYdoE3DFV4txchjU70t0QiCir6sx";
+    const MISTRAL_API_KEY = await getMistralApiKey();
+    if (!MISTRAL_API_KEY) {
+      toast('Chave da Mistral não configurada. Vá em Configurações.', 'error');
+      setLoadingAI(prev => ({ ...prev, [line.id]: false }));
+      return;
+    }
     const periodoTexto = dataInicio === dataFim ? formatarDataBR(dataInicio) : `${formatarDataBR(dataInicio)} a ${formatarDataBR(dataFim)}`;
     const skusTexto = line.skusSummary.map((s: any) => `- ${s.nome}: ${s.unidades.toLocaleString()} un (${s.horas.toFixed(1)}h)`).join('\n');
 

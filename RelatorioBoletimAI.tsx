@@ -35,6 +35,7 @@ import {
 } from 'lucide-react';
 import { useToast } from './lib/toast';
 import { sendWhatsAppMessage } from './lib/whatsapp';
+import { getMistralApiKey } from './lib/mistral';
 
 interface Contato {
   id: string;
@@ -333,7 +334,12 @@ const RelatorioBoletimAI: React.FC = () => {
     setIsGeneratingInsights(true);
     setInsights('');
 
-    const MISTRAL_API_KEY = "VUM0jYdoE3DFV4txchjU70t0QiCir6sx";
+    const MISTRAL_API_KEY = await getMistralApiKey();
+    if (!MISTRAL_API_KEY) {
+      toast('Chave da Mistral não configurada. Vá em Configurações.', 'error');
+      setIsGeneratingInsights(false);
+      return;
+    }
 
     const parseMinutos = (valor: any): number => {
       if (valor == null) return 0;
