@@ -4,7 +4,7 @@ let cachedKey: string | null = null;
 let cachedAt = 0;
 const CACHE_TTL_MS = 60_000;
 
-export const NVIDIA_CHAT_URL = 'https://integrate.api.nvidia.com/v1/chat/completions';
+export const NVIDIA_CHAT_URL = '/api/nvidia-chat';
 export const NVIDIA_MODEL = 'nvidia/nemotron-3.5-super-vl-120b-a12b';
 
 export async function getNvidiaApiKey(forceRefresh = false): Promise<string> {

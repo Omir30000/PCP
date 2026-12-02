@@ -498,7 +498,7 @@ REGRAS:
 - PROIBIDO usar formatação markdown: NÃO use asteriscos (duplo ou simples), underscores nem crases. O texto será enviado via WhatsApp, que não renderiza negrito/itálico — escreva tudo em TEXTO PURO, sem símbolos de destaque.
 - Não adicione seções além das descritas.`;
     try {
-      const response = await fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
+      const response = await fetch("/api/nvidia-chat", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

@@ -111,7 +111,7 @@ const RelatorioBoletimPro: React.FC = () => {
     `;
 
     try {
-      const res = await fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
+      const res = await fetch("/api/nvidia-chat", {
         method: "POST",
         headers: { "Content-Type": "application/json", "Authorization": `Bearer ${NVIDIA_API_KEY}` },
         body: JSON.stringify({

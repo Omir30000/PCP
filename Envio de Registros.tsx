@@ -554,7 +554,7 @@ ${baseMsg}
 
 Escreva como um gestor de produção apresentando um briefing gerencial para a diretoria — profissional, direto e baseado nos dados.`;
 
-            const response = await fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
+            const response = await fetch("/api/nvidia-chat", {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",

@@ -227,7 +227,7 @@ ${JSON.stringify(resumoIA, null, 2)}
 
 Gere os insights estratégicos agora:`;
     try {
-      const response = await fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
+      const response = await fetch("/api/nvidia-chat", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
