@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { supabase } from './lib/supabase';
 import { Produto, Pedido, ItemPedido, Linha, EscalaProducao as EscalaRecord } from './types/database';
-import { GoogleGenAI } from "@google/genai";
+import { getNvidiaApiKey, NVIDIA_CHAT_URL, NVIDIA_MODEL } from './lib/nvidia';
 import {
   CalendarDays,
   ChevronRight,
@@ -109,7 +109,8 @@ const EscalaProducao: React.FC = () => {
 
     setIsOptimizing(true);
     try {
-      const ai = new GoogleGenAI({ apiKey: import.meta.env.VITE_GEMINI_API_KEY });
+      const apiKey = await getNvidiaApiKey();
+      if (!apiKey) { toast('Chave da NVIDIA não configurada. Vá em Configurações.', 'error'); return; }
 
       // Preparar dados para a IA
       const contexto = {
@@ -145,15 +146,16 @@ const EscalaProducao: React.FC = () => {
       - "programacao": Um array de objetos { "item_id": string, "linha_id": string, "turno": "1" | "2", "data": "YYYY-MM-DD" }
       - "lead_time": Texto informando o prazo final de ocupação.`;
 
-      const response = await ai.models.generateContent({
-        model: 'gemini-3-pro-preview',
-        contents: prompt,
-        config: {
-          responseMimeType: 'application/json'
-        }
+      const response = await fetch(NVIDIA_CHAT_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': Bearer  },
+        body: JSON.stringify({ model: NVIDIA_MODEL, messages: [{ role: 'user', content: prompt }], temperature: 0.2 })
       });
-
-      const suggestion = JSON.parse(response.text ?? '{}');
+      if (!response.ok) throw new Error(Erro );
+      const data = await response.json();
+      const text = data.choices?.[0]?.message?.content || '{}';
+      const jsonMatch = text.match(/\{[\s\S]*\}/);
+      const suggestion = JSON.parse(jsonMatch ? jsonMatch[0] : text);
       setAiSuggestion(suggestion);
     } catch (err) {
       console.error("Erro na otimização:", err);

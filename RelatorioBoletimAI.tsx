@@ -35,7 +35,7 @@ import {
 } from 'lucide-react';
 import { useToast } from './lib/toast';
 import { sendWhatsAppMessage } from './lib/whatsapp';
-import { getGroqApiKey } from './lib/groq';
+import { getNvidiaApiKey } from './lib/nvidia';
 
 interface Contato {
   id: string;
@@ -334,9 +334,9 @@ const RelatorioBoletimAI: React.FC = () => {
     setIsGeneratingInsights(true);
     setInsights('');
 
-    const GROQ_API_KEY = await getGroqApiKey();
-    if (!GROQ_API_KEY) {
-      toast('Chave da Groq não configurada. Vá em Configurações.', 'error');
+    const NVIDIA_API_KEY = await getNvidiaApiKey();
+    if (!NVIDIA_API_KEY) {
+      toast('Chave da NVIDIA não configurada. Vá em Configurações.', 'error');
       setIsGeneratingInsights(false);
       return;
     }
@@ -498,14 +498,14 @@ REGRAS:
 - PROIBIDO usar formatação markdown: NÃO use asteriscos (duplo ou simples), underscores nem crases. O texto será enviado via WhatsApp, que não renderiza negrito/itálico — escreva tudo em TEXTO PURO, sem símbolos de destaque.
 - Não adicione seções além das descritas.`;
     try {
-      const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      const response = await fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Authorization": `Bearer ${GROQ_API_KEY}`
+          "Authorization": `Bearer ${NVIDIA_API_KEY}`
         },
         body: JSON.stringify({
-          model: "minimaxai/minimax-m2.7",
+          model: "nvidia/nemotron-3.5-super-vl-120b-a12b",
           messages: [
             { role: "user", content: prompt }
           ],
@@ -546,7 +546,7 @@ REGRAS:
           </div>
           <div>
             <h2 className="text-xl font-bold uppercase tracking-tight text-white leading-tight">Boletim Inteligente</h2>
-            <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest leading-none mt-1">Insights via Groq</p>
+            <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest leading-none mt-1">Insights via NVIDIA</p>
           </div>
         </div>
 
@@ -864,7 +864,7 @@ REGRAS:
               <ShieldCheck className="w-10 h-10 text-slate-400" />
               <div>
                 <p className="text-[11px] font-black text-slate-800 uppercase tracking-widest leading-none mb-1">Consolidação Industrial Nexus PCP AI</p>
-                <p className="text-[8px] font-bold text-slate-400 uppercase tracking-[0.3em]">Motor Analítico Groq • Dashboard v2.6</p>
+                <p className="text-[8px] font-bold text-slate-400 uppercase tracking-[0.3em]">Motor Analítico NVIDIA • Dashboard v2.6</p>
               </div>
             </div>
             <div className="text-right">
@@ -899,7 +899,7 @@ REGRAS:
                 <div>
                   <h2 className="text-base font-black text-white uppercase tracking-wider">Boletim de Ocorrências</h2>
                   <p className="text-[9px] font-bold text-slate-600 uppercase tracking-widest">
-                    Gerado por IA Mistral · Nexus PCP
+                    Gerado por IA NVIDIA — Nexus PCP
                   </p>
                 </div>
               </div>
@@ -971,7 +971,7 @@ REGRAS:
                     </div>
                     <div className="text-center">
                       <p className="text-violet-400 font-black text-xs uppercase tracking-wider">Gerando boletim com IA</p>
-                      <p className="text-slate-600 text-[9px] font-bold uppercase tracking-widest mt-1.5">IA (Groq) analisando os dados...</p>
+                      <p className="text-slate-600 text-[9px] font-bold uppercase tracking-widest mt-1.5">IA (NVIDIA) analisando os dados...</p>
                     </div>
                     <div className="flex gap-1.5">
                       <div className="w-2 h-2 rounded-full bg-violet-500/60 animate-bounce" style={{ animationDelay: '0ms' }} />

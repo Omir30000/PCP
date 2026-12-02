@@ -8,11 +8,11 @@ const Configuracoes: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [showKey, setShowKey] = useState(false);
-  const [groqKey, setGroqKey] = useState('');
+  const [nvidiaKey, setNvidiaKey] = useState('');
   const [envKeyHint, setEnvKeyHint] = useState<string>('');
 
   useEffect(() => {
-    const envKey = (import.meta.env.VITE_GROQ_API_KEY as string) || '';
+    const envKey = (import.meta.env.VITE_NVIDIA_API_KEY as string) || '';
     if (envKey) setEnvKeyHint('Chave definida no .env (usada como fallback)');
     else setEnvKeyHint('Nenhuma chave no .env');
     carregar();
@@ -24,21 +24,21 @@ const Configuracoes: React.FC = () => {
     try {
       const { data, error } = await supabase
         .from('configuracoes_app')
-        .select('groq_api_key')
+        .select('nvidia_api_key')
         .eq('id', 'default')
         .single();
 
       if (error && (error as any).code !== 'PGRST116') {
         throw error;
       }
-      if (data?.groq_api_key) {
-        setGroqKey(data.groq_api_key);
+      if (data?.nvidia_api_key) {
+        setNvidiaKey(data.nvidia_api_key);
       } else {
-        setGroqKey((import.meta.env.VITE_GROQ_API_KEY as string) || '');
+        setNvidiaKey((import.meta.env.VITE_NVIDIA_API_KEY as string) || '');
       }
     } catch (e: any) {
       toast('Erro ao carregar configurações: ' + (e?.message || 'desconhecido'), 'error');
-      setGroqKey((import.meta.env.VITE_GROQ_API_KEY as string) || '');
+      setNvidiaKey((import.meta.env.VITE_NVIDIA_API_KEY as string) || '');
     } finally {
       setLoading(false);
     }
@@ -50,7 +50,7 @@ const Configuracoes: React.FC = () => {
     try {
       const payload = {
         id: 'default',
-        groq_api_key: groqKey.trim() || null,
+        nvidia_api_key: nvidiaKey.trim() || null,
         updated_at: new Date().toISOString(),
       };
       const { error } = await supabase
@@ -90,15 +90,15 @@ const Configuracoes: React.FC = () => {
         <form onSubmit={salvar} className="space-y-5">
           <div className="space-y-2">
             <label className="text-[9px] font-black text-slate-500 uppercase tracking-[0.15em]">
-              Chave API Groq
+              Chave API NVIDIA
             </label>
             <div className="flex gap-2">
               <div className="relative flex-1">
                 <input
                   type={showKey ? 'text' : 'password'}
-                  value={groqKey}
-                  onChange={(e) => setGroqKey(e.target.value)}
-                  placeholder="Cole a chave da Groq aqui (gsk_...)"
+                  value={nvidiaKey}
+                  onChange={(e) => setNvidiaKey(e.target.value)}
+                  placeholder="Cole a chave da NVIDIA aqui (nvapi-...)"
                   className="w-full bg-black/40 border border-white/10 rounded-2xl px-4 py-3 pr-12 text-sm text-white focus:border-indigo-500/50 outline-none"
                 />
                 <button

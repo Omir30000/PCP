@@ -27,7 +27,7 @@ import {
 import { RegistroProducao, Linha, Produto } from './types/database';
 import { useToast } from './lib/toast';
 import { sendWhatsAppMessage } from './lib/whatsapp';
-import { getGroqApiKey } from './lib/groq';
+import { getNvidiaApiKey } from './lib/nvidia';
 
 interface Contato {
     id: string;
@@ -523,9 +523,9 @@ const EnvioDeRegistros: React.FC = () => {
     const gerarMensagemIA = async (baseMsg: string) => {
         setIsGeneratingAI(true);
         try {
-            const apiKey = await getGroqApiKey();
+            const apiKey = await getNvidiaApiKey();
             if (!apiKey) {
-                toast('Chave da Groq não configurada. Vá em Configurações.', 'error');
+                toast('Chave da NVIDIA não configurada. Vá em Configurações.', 'error');
                 setIsGeneratingAI(false);
                 return;
             }
@@ -554,14 +554,14 @@ ${baseMsg}
 
 Escreva como um gestor de produção apresentando um briefing gerencial para a diretoria — profissional, direto e baseado nos dados.`;
 
-            const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+            const response = await fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
                     "Authorization": `Bearer ${apiKey}`
                 },
                 body: JSON.stringify({
-                    model: "minimaxai/minimax-m2.7",
+                    model: "nvidia/nemotron-3.5-super-vl-120b-a12b",
                     messages: [{ role: "user", content: prompt }],
                     temperature: 0.7
                 })
@@ -1208,7 +1208,7 @@ Escreva como um gestor de produção apresentando um briefing gerencial para a d
                                 </div>
                                 <div>
                                     <h2 className="text-base font-black text-white uppercase tracking-wider">
-                                        {sendMode === 'ai' ? 'Envio com IA (Groq)' : 'Envio de Mensagem'}
+                                        {sendMode === 'ai' ? 'Envio com IA (NVIDIA)' : 'Envio de Mensagem'}
                                     </h2>
                                     <p className="text-[9px] font-bold text-slate-600 uppercase tracking-widest">
                                         {sendMode === 'ai' ? 'Mensagem gerada por inteligência artificial' : 'Disparo via Evolution API'}
@@ -1283,7 +1283,7 @@ Escreva como um gestor de produção apresentando um briefing gerencial para a d
                                         </div>
                                         <div className="text-center">
                                             <p className="text-violet-400 font-black text-xs uppercase tracking-wider">Gerando mensagem com IA</p>
-                                            <p className="text-slate-600 text-[9px] font-bold uppercase tracking-widest mt-1.5">IA (Groq) analisando os dados...</p>
+                                            <p className="text-slate-600 text-[9px] font-bold uppercase tracking-widest mt-1.5">IA (NVIDIA) analisando os dados...</p>
                                         </div>
                                         <div className="flex gap-1.5">
                                             <div className="w-2 h-2 rounded-full bg-violet-500/60 animate-bounce" style={{ animationDelay: '0ms' }} />

@@ -29,7 +29,7 @@ import {
 } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, Cell, PieChart, Pie, Legend } from 'recharts';
 import { useToast } from './lib/toast';
-import { getGroqApiKey } from './lib/groq';
+import { getNvidiaApiKey } from './lib/nvidia';
 
 const EmptyChartState = () => (
   <div className="h-full flex flex-col items-center justify-center text-slate-300">
@@ -156,9 +156,9 @@ const RelatorioAnaliticaDowntimeAI: React.FC = () => {
     setIsGeneratingInsights(true);
     setInsights('');
 
-    const GROQ_API_KEY = await getGroqApiKey();
-    if (!GROQ_API_KEY) {
-      toast('Chave da Groq não configurada. Vá em Configurações.', 'error');
+    const NVIDIA_API_KEY = await getNvidiaApiKey();
+    if (!NVIDIA_API_KEY) {
+      toast('Chave da NVIDIA não configurada. Vá em Configurações.', 'error');
       setIsGeneratingInsights(false);
       return;
     }
@@ -227,20 +227,20 @@ ${JSON.stringify(resumoIA, null, 2)}
 
 Gere os insights estratégicos agora:`;
     try {
-      const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      const response = await fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Authorization": `Bearer ${GROQ_API_KEY}`
+          "Authorization": `Bearer ${NVIDIA_API_KEY}`
         },
         body: JSON.stringify({
-          model: "minimaxai/minimax-m2.7",
+          model: "nvidia/nemotron-3.5-super-vl-120b-a12b",
           messages: [{ role: "user", content: prompt }],
           temperature: 0.7
         })
       });
 
-      if (!response.ok) throw new Error("Erro na API da Groq");
+      if (!response.ok) throw new Error("Erro na API da NVIDIA");
       const data = await response.json();
       setInsights(data.choices[0].message.content);
     } catch (err: any) {
@@ -517,7 +517,7 @@ Gere os insights estratégicos agora:`;
                 </div>
                 <div>
                   <h3 className="text-xl font-black text-slate-900 uppercase tracking-tighter">Diagnóstico de Performance Nexus</h3>
-                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-none mt-1 italic">Processamento de Confiabilidade via Groq</p>
+                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-none mt-1 italic">Processamento de Confiabilidade via NVIDIA</p>
                 </div>
               </div>
               <div className="hidden md:flex items-center gap-2 px-4 py-2 bg-white rounded-full border border-slate-200 shadow-sm">
@@ -563,7 +563,7 @@ Gere os insights estratégicos agora:`;
             )}
 
             <div className="mt-8 pt-6 border-t border-slate-100 flex justify-between items-center opacity-60">
-              <p className="text-[8px] font-bold text-slate-400 uppercase tracking-widest">Baseado no modelo minimaxai/minimax-m2.7 (Groq)</p>
+              <p className="text-[8px] font-bold text-slate-400 uppercase tracking-widest">Baseado no modelo nvidia/nemotron-3.5-super-vl-120b-a12b (NVIDIA)</p>
               <div className="flex items-center gap-2">
                 <ShieldCheck className="w-3 h-3 text-emerald-500" />
                 <span className="text-[8px] font-black text-slate-500 uppercase tracking-widest">Nexus Verified Insights</span>

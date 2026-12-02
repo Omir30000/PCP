@@ -151,7 +151,7 @@ const BaseConhecimento: React.FC = () => {
                   { icon: CalendarDays, label: 'Calendário de Pedidos', desc: 'Visualização mensal dos pedidos programados com status por dia, facilitando o planejamento de médio prazo.' },
                   { icon: FileText, label: 'Relatório Boletim', desc: 'Boletim diário de produção consolidado por linha, com totais, eficiência e observações técnicas.' },
                   { icon: BarChart3, label: 'Relatório Analítico', desc: 'Análise de gargalos, downtime técnico, disponibilidade por linha, impacto produtivo e MTTR.' },
-                  { icon: TrendingUp, label: 'Relatórios com IA', desc: 'Boletim inteligente e análise de downtime com resumo gerado por inteligência artificial (Gemini).' },
+                  { icon: TrendingUp, label: 'Relatórios com IA', desc: 'Boletim inteligente e análise de downtime com resumo gerado por inteligência artificial (NVIDIA).' },
                   { icon: Users, label: 'Gestão de Equipe', desc: 'Cadastro de operadores, líderes e mecânicos com níveis de acesso (admin, líder, mecânico) e especialidades.' },
                   { icon: Package, label: 'Catálogo de Produtos', desc: 'Cadastro de SKUs com volumes, capacidades nominais, unidades por fardo e vínculo com linhas de produção.' },
                 ].map((mod, idx) => (

@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import { useToast } from './lib/toast';
 import { sendWhatsAppMessage } from './lib/whatsapp';
-import { getGroqApiKey } from './lib/groq';
+import { getNvidiaApiKey } from './lib/nvidia';
 
 const RelatorioBoletimPro: React.FC = () => {
   const { toast } = useToast();
@@ -82,9 +82,9 @@ const RelatorioBoletimPro: React.FC = () => {
 
   const analyzeProductionMotivational = async (line: any) => {
     setLoadingAI(prev => ({ ...prev, [line.id]: true }));
-    const GROQ_API_KEY = await getGroqApiKey();
-    if (!GROQ_API_KEY) {
-      toast('Chave da Groq não configurada. Vá em Configurações.', 'error');
+    const NVIDIA_API_KEY = await getNvidiaApiKey();
+    if (!NVIDIA_API_KEY) {
+      toast('Chave da NVIDIA não configurada. Vá em Configurações.', 'error');
       setLoadingAI(prev => ({ ...prev, [line.id]: false }));
       return;
     }
@@ -111,11 +111,11 @@ const RelatorioBoletimPro: React.FC = () => {
     `;
 
     try {
-      const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      const res = await fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${GROQ_API_KEY}` },
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${NVIDIA_API_KEY}` },
         body: JSON.stringify({
-          model: "minimaxai/minimax-m2.7",
+          model: "nvidia/nemotron-3.5-super-vl-120b-a12b",
           messages: [{ role: "user", content: prompt }],
           temperature: 0.7
         })
