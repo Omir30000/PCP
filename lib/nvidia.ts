@@ -26,7 +26,10 @@ export async function chatNvidia(messages: ChatMessage[], options: ChatOptions =
     throw new Error(msg);
   }
 
-  const content = data?.choices?.[0]?.message?.content;
-  if (typeof content !== 'string') throw new Error('Resposta inválida da API NVIDIA');
+  const message = data?.choices?.[0]?.message;
+  const content = typeof message?.content === 'string' && message.content.trim()
+    ? message.content
+    : message?.reasoning_content;
+  if (typeof content !== 'string' || !content.trim()) throw new Error('Resposta inválida da API NVIDIA');
   return content;
 }
