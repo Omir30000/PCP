@@ -53,11 +53,30 @@ const extrairNumeroLinha = (valor: string): string | null => {
 
 const limparMarkdown = (texto: string): string => {
   return String(texto || '')
+    .replace(/```[\s\S]*?```/g, (bloco) => bloco.replace(/```[a-zA-Z]*\n?/g, '').replace(/```/g, ''))
     .replace(/\*\*(.*?)\*\*/g, '$1')
     .replace(/\*([^*]+)\*/g, '$1')
     .replace(/__(.*?)__/g, '$1')
     .replace(/_([^_]+)_/g, '$1')
-    .replace(/`/g, '');
+    .replace(/`/g, '')
+    .replace(/\r\n/g, '\n')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+};
+
+const normalizarBoletim = (texto: string): string => {
+  const limpo = limparMarkdown(texto);
+  const inicio = limpo.indexOf('📊 PRINCIPAIS OCORRÊNCIAS PRODUÇÃO');
+  const base = inicio >= 0 ? limpo.slice(inicio) : limpo;
+  const sep = '━━━━━━━━━━━━━━━━━━━━━━';
+  return base
+    .split('\n')
+    .map((l) => l.trimEnd())
+    .join('\n')
+    .replace(/[━—-]{10,}/g, sep)
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 };
 
 const RelatorioBoletimAI: React.FC = () => {
@@ -426,43 +445,55 @@ const RelatorioBoletimAI: React.FC = () => {
         atingiuMeta: l.atingiuMeta
       }));
 
+    const formatarNumero = (n: number) => new Intl.NumberFormat('pt-BR').format(Math.round(n || 0));
     const periodoLabel = formatarDataBR(dataInicio);
     const linhaSep = '━━━━━━━━━━━━━━━━━━━━━━';
 
-    const prompt = `Você é um analista sênior de produção e redator de boletins industriais. Transforme os dados brutos abaixo em um BOLETIM DE OCORRÊNCIAS no formato exato solicitado.
+    const blocoLinhas = linhasParaRelatorio.map((linha) => {
+      const turnosTxt = linha.turnos.map((turno) => {
+        const equipamentosTxt = turno.ocorrencias.map((oc) => {
+          if (!oc.totalMin) return `${oc.equipamento}: sem ocorrências.`;
+          const motivos = oc.motivos.filter(m => m && m !== 'NÃO INFORMADO').join(', ');
+          const motivoTxt = motivos ? ` (${motivos})` : '';
+          return `${oc.equipamento}: ${oc.totalMin} min de parada${oc.quantidade > 1 ? 's' : ''}${motivoTxt}.`;
+        }).join('\n');
+        return `${turno.emoji} Turno ${turno.rotulo}\n${equipamentosTxt}`;
+      }).join('\n\n');
 
-DADOS REAIS DA PRODUÇÃO (use APENAS estes dados — NÃO invente números nem ocorrências):
-Período: ${periodoLabel}${dataInicio !== dataFim ? ` até ${formatarDataBR(dataFim)}` : ''} | Turno visualizado: ${filtroTurno}
+      return [
+        `🏭 ${linha.nome} | Meta: ${formatarNumero(linha.metaUnidades)} | Real: ${formatarNumero(linha.realUnidades)} (${linha.aderencia}%)`,
+        `📦 Produto: ${linha.produtoPrincipal || 'NÃO INFORMADO'}`,
+        `🥤 Produção: ${formatarNumero(linha.realUnidades)} unidades`,
+        turnosTxt,
+        '⚠️ Principal impacto: <descrever objetivamente o maior impacto da linha com base nos dados>'
+      ].join('\n');
+    }).join(`\n${linhaSep}\n`);
+
+    const prompt = `Você é um analista sênior de produção industrial. Gere APENAS o boletim final em texto puro, pronto para WhatsApp, sem comentários, sem markdown e sem texto antes/depois.
+
+DADOS REAIS (use somente estes dados):
+Período: ${periodoLabel}${dataInicio !== dataFim ? ` até ${formatarDataBR(dataFim)}` : ''}
 ${JSON.stringify(linhasParaRelatorio, null, 2)}
 
-RESULTADO GERAL CALCULADO (utilize estes valores):
-- Meta total: ${metaGeralUnidades} unidades
-- Real total: ${realGeralUnidades} unidades
+RESULTADO GERAL CALCULADO:
+- Meta total: ${formatarNumero(metaGeralUnidades)} unidades
+- Real total: ${formatarNumero(realGeralUnidades)} unidades
 - Aderência ao plano: ${aderenciaGeral}%
-- Gap: ${gapGeral} unidades
+- Gap: ${formatarNumero(gapGeral)} unidades
 
-RANKING CALCULADO (utilize estes valores, já em ordem decrescente):
+RANKING CALCULADO (ordem obrigatória):
 ${ranking.map(r => `${r.medalha} ${r.linha} – ${r.aderencia}%${r.atingiuMeta ? ' ✅' : ''}`).join('\n')}
 
-FORMATO DE SAÍDA (OBRIGATÓRIO — reproduza exatamente esta estrutura e estes símbolos, preenchendo com os dados reais):
+MODELO OBRIGATÓRIO (mantenha estrutura, emojis e separadores; preencha os campos <>):
 📊 PRINCIPAIS OCORRÊNCIAS PRODUÇÃO – ${periodoLabel}
 ${linhaSep}
-🏭 LINHA XX | Meta: N | Real: N (N%)
-📦 Produto: <produto principal>
-🥤 Produção: N unidades
-🌞 Turno Dia
-Sopro: <ocorrências ou "sem ocorrências.">
-Enchedora: <ocorrências ou "sem ocorrências.">
-Rotuladora: <ocorrências ou "sem ocorrências.">
-Empacotadora: <ocorrências ou "sem ocorrências.">
-Paletizadora: <ocorrências ou "sem ocorrências.">
-⚠️ Principal impacto: <frase resumindo o maior impacto na linha>
+${blocoLinhas}
 ${linhaSep}
 📈 RESULTADO GERAL – ${periodoLabel}
-🎯 Meta: N unidades
-📦 Real: N unidades
-📊 Aderência ao Plano: N%
-📉 Gap: N unidades
+🎯 Meta: ${formatarNumero(metaGeralUnidades)} unidades
+📦 Real: ${formatarNumero(realGeralUnidades)} unidades
+📊 Aderência ao Plano: ${aderenciaGeral}%
+📉 Gap: ${formatarNumero(gapGeral)} unidades
 ${linhaSep}
 🏆 RANKING DE ADERÊNCIA
 ${ranking.map(r => `${r.medalha} ${r.linha} – ${r.aderencia}%${r.atingiuMeta ? ' ✅' : ''}`).join('\n')}
@@ -475,24 +506,20 @@ ${linhaSep}
 5 <padrão 5>
 ${linhaSep}
 🎯 RESUMO GERENCIAL
-<parágrafo final para a diretoria>
+<4 a 6 frases objetivas, citando linhas e números, sem comparar turnos>
 
 REGRAS:
-- Escreva em português do Brasil.
-- Repita o bloco de cada linha (de "🏭 LINHA XX" até "⚠️ Principal impacto") para TODAS as linhas que tiverem produção, cada bloco separado por uma linha de ${linhaSep}.
-- Se a linha tiver mais de um turno, liste cada um com seu emoji (🌞 Turno Dia / 🌙 Turno Noite) seguido das ocorrências por equipamento.
-- Considere os equipamentos padrão (Sopro, Enchedora, Rotuladora, Empacotadora, Paletizadora) e inclua outros que aparecerem nos dados. Equipamento sem ocorrência: "<Equipamento>: sem ocorrências.".
-- Descreva cada ocorrência de forma natural e técnica com base no tipo, motivo e duração dos dados, sem inventar nada. PROIBIDO listar os horários de início/fim de cada parada (ex.: "07:20-07:30"). Informe apenas o TEMPO TOTAL parado por equipamento (ex.: "Empacotadora: 113 min de paradas por falhas de selagem").
-- Nos 📌 PADRÕES DO DIA, escreva 4 a 5 tendências/recorrências (ex.: equipamento que mais parou, recorrência de defeito, linha destaque do dia).
-- No 🎯 RESUMO GERENCIAL, escreva 4 a 6 frases objetivas para a diretoria citando as linhas e os números, SEM comparar turnos entre si (nunca diga que um turno foi melhor que outro).
-- Use ponto como separador de milhar (ex.: 47.052).
-- Todas as metas, reais e gaps (por linha e geral) estão em UNIDADES (unidades produzidas), NUNCA em paletes. Não mencione paletes em nenhuma parte do boletim.
-- No 🏆 RANKING DE ADERÊNCIA, liste APENAS as linhas presentes no bloco "RANKING CALCULADO", na mesma ordem e quantidade, SEM repetir nenhuma linha.
-- PROIBIDO usar formatação markdown: NÃO use asteriscos (duplo ou simples), underscores nem crases. O texto será enviado via WhatsApp, que não renderiza negrito/itálico — escreva tudo em TEXTO PURO, sem símbolos de destaque.
-- Não adicione seções além das descritas.`;
+- Português do Brasil.
+- Texto puro (proibido markdown, asteriscos, underscores, crases, tabelas).
+- Não invente dados, horários, causas ou números.
+- Não liste horários início/fim de paradas; só tempo total por equipamento (já fornecido).
+- Use ponto como separador de milhar.
+- Use apenas UNIDADES; nunca paletes.
+- No ranking, use exatamente as linhas e ordem fornecidas, sem repetir.
+- Substitua apenas os trechos entre <>; mantenha o restante do formato.`;
     try {
-      const content = await chatNvidia([{ role: 'user', content: prompt }], { temperature: 0.3, max_tokens: 4000 });
-      setInsights(limparMarkdown(content));
+      const content = await chatNvidia([{ role: 'user', content: prompt }], { temperature: 0.2, max_tokens: 4000 });
+      setInsights(normalizarBoletim(content));
       setSelectedContact('');
       setIsModalOpen(true);
     } catch (err: any) {
