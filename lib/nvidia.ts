@@ -1,4 +1,4 @@
-export const NVIDIA_MODEL = 'nvidia/llama-3.1-nemotron-70b-instruct';
+export const NVIDIA_MODEL = 'nvidia/nemotron-3.5-lightning-30b-a3b';
 
 type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string };
 
