@@ -29,7 +29,7 @@ import {
 } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, Cell, PieChart, Pie, Legend } from 'recharts';
 import { useToast } from './lib/toast';
-import { getNvidiaApiKey } from './lib/nvidia';
+import { chatNvidia } from './lib/nvidia';
 
 const EmptyChartState = () => (
   <div className="h-full flex flex-col items-center justify-center text-slate-300">
@@ -149,19 +149,12 @@ const RelatorioAnaliticaDowntimeAI: React.FC = () => {
 
   const generateAIInsights = async () => {
     if (registros.length === 0) {
-      toast("Não há dados de produção para analisar no período selecionado.", 'warning');
+      toast('Não há dados de produção para analisar no período selecionado.', 'warning');
       return;
     }
 
     setIsGeneratingInsights(true);
     setInsights('');
-
-    const NVIDIA_API_KEY = await getNvidiaApiKey();
-    if (!NVIDIA_API_KEY) {
-      toast('Chave da NVIDIA não configurada. Vá em Configurações.', 'error');
-      setIsGeneratingInsights(false);
-      return;
-    }
 
     // Preparar dados específicos de downtime e turnos para a IA
     const performanceTurnos = ['1º Turno', '2º Turno'].map(t => {
@@ -227,25 +220,11 @@ ${JSON.stringify(resumoIA, null, 2)}
 
 Gere os insights estratégicos agora:`;
     try {
-      const response = await fetch("/api/nvidia-chat", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${NVIDIA_API_KEY}`
-        },
-        body: JSON.stringify({
-          model: "nvidia/nemotron-3.5-super-vl-120b-a12b",
-          messages: [{ role: "user", content: prompt }],
-          temperature: 0.7
-        })
-      });
-
-      if (!response.ok) throw new Error("Erro na API da NVIDIA");
-      const data = await response.json();
-      setInsights(data.choices[0].message.content);
+      const content = await chatNvidia([{ role: 'user', content: prompt }], { temperature: 0.7 });
+      setInsights(content);
     } catch (err: any) {
-      console.error("Erro ao gerar insights:", err);
-      setInsights(`Ops! O motor de IA deu uma engasgada. Verifique a conexão e tente de novo!`);
+      console.error('Erro ao gerar insights:', err);
+      setInsights(`Ops! O motor de IA deu uma engasgada: ${err?.message || 'verifique a configuração da chave NVIDIA_API_KEY no servidor.'}`);
     } finally {
       setIsGeneratingInsights(false);
     }

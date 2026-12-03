@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import { useToast } from './lib/toast';
 import { sendWhatsAppMessage } from './lib/whatsapp';
-import { getNvidiaApiKey } from './lib/nvidia';
+import { chatNvidia } from './lib/nvidia';
 
 const RelatorioBoletimPro: React.FC = () => {
   const { toast } = useToast();
@@ -81,13 +81,7 @@ const RelatorioBoletimPro: React.FC = () => {
   }, []);
 
   const analyzeProductionMotivational = async (line: any) => {
-    setLoadingAI(prev => ({ ...prev, [line.id]: true }));
-    const NVIDIA_API_KEY = await getNvidiaApiKey();
-    if (!NVIDIA_API_KEY) {
-      toast('Chave da NVIDIA não configurada. Vá em Configurações.', 'error');
-      setLoadingAI(prev => ({ ...prev, [line.id]: false }));
-      return;
-    }
+    setLoadingAI((prev) => ({ ...prev, [line.id]: true }));
     const periodoTexto = dataInicio === dataFim ? formatarDataBR(dataInicio) : `${formatarDataBR(dataInicio)} a ${formatarDataBR(dataFim)}`;
     const skusTexto = line.skusSummary.map((s: any) => `- ${s.nome}: ${s.unidades.toLocaleString()} un (${s.horas.toFixed(1)}h)`).join('\n');
 
@@ -111,21 +105,13 @@ const RelatorioBoletimPro: React.FC = () => {
     `;
 
     try {
-      const res = await fetch("/api/nvidia-chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${NVIDIA_API_KEY}` },
-        body: JSON.stringify({
-          model: "nvidia/nemotron-3.5-super-vl-120b-a12b",
-          messages: [{ role: "user", content: prompt }],
-          temperature: 0.7
-        })
-      });
-      const data = await res.json();
-      setLineAnalyses(prev => ({ ...prev, [line.id]: data.choices[0].message.content }));
-    } catch (err) {
-      console.error("Erro na análise motivacional:", err);
+      const content = await chatNvidia([{ role: 'user', content: prompt }], { temperature: 0.7 });
+      setLineAnalyses((prev) => ({ ...prev, [line.id]: content }));
+    } catch (err: any) {
+      console.error('Erro na análise motivacional:', err);
+      toast(err?.message || 'Erro ao gerar análise com IA', 'error');
     } finally {
-      setLoadingAI(prev => ({ ...prev, [line.id]: false }));
+      setLoadingAI((prev) => ({ ...prev, [line.id]: false }));
     }
   };
 

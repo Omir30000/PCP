@@ -35,7 +35,7 @@ import {
 } from 'lucide-react';
 import { useToast } from './lib/toast';
 import { sendWhatsAppMessage } from './lib/whatsapp';
-import { getNvidiaApiKey } from './lib/nvidia';
+import { chatNvidia } from './lib/nvidia';
 
 interface Contato {
   id: string;
@@ -327,19 +327,12 @@ const RelatorioBoletimAI: React.FC = () => {
 
   const generateAIInsights = async () => {
     if (analytics.factoryTotals.totalUnits === 0) {
-      toast("Não há dados de produção para analisar no período selecionado.", 'warning');
+      toast('Não há dados de produção para analisar no período selecionado.', 'warning');
       return;
     }
 
     setIsGeneratingInsights(true);
     setInsights('');
-
-    const NVIDIA_API_KEY = await getNvidiaApiKey();
-    if (!NVIDIA_API_KEY) {
-      toast('Chave da NVIDIA não configurada. Vá em Configurações.', 'error');
-      setIsGeneratingInsights(false);
-      return;
-    }
 
     const parseMinutos = (valor: any): number => {
       if (valor == null) return 0;
@@ -498,38 +491,13 @@ REGRAS:
 - PROIBIDO usar formatação markdown: NÃO use asteriscos (duplo ou simples), underscores nem crases. O texto será enviado via WhatsApp, que não renderiza negrito/itálico — escreva tudo em TEXTO PURO, sem símbolos de destaque.
 - Não adicione seções além das descritas.`;
     try {
-      const response = await fetch("/api/nvidia-chat", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${NVIDIA_API_KEY}`
-        },
-        body: JSON.stringify({
-          model: "nvidia/nemotron-3.5-super-vl-120b-a12b",
-          messages: [
-            { role: "user", content: prompt }
-          ],
-          temperature: 0.3,
-          max_tokens: 4000
-        })
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || `Erro ${response.status}: ${response.statusText}`);
-      }
-
-      const data = await response.json();
-      if (data.choices && data.choices[0]) {
-        setInsights(limparMarkdown(data.choices[0].message.content));
-        setSelectedContact('');
-        setIsModalOpen(true);
-      } else {
-        throw new Error("Resposta inválida da API");
-      }
+      const content = await chatNvidia([{ role: 'user', content: prompt }], { temperature: 0.3, max_tokens: 4000 });
+      setInsights(limparMarkdown(content));
+      setSelectedContact('');
+      setIsModalOpen(true);
     } catch (err: any) {
-      console.error("Erro ao gerar insights:", err);
-      setInsights(`Ops! Ocorreu um erro: ${err.message || "Conexão falhou"}. Verifique sua chave API ou se o modelo está disponível.`);
+      console.error('Erro ao gerar insights:', err);
+      setInsights(`Ops! Ocorreu um erro: ${err.message || 'Conexão falhou'}. Verifique a chave NVIDIA_API_KEY no servidor.`);
     } finally {
       setIsGeneratingInsights(false);
     }

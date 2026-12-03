@@ -27,7 +27,7 @@ import {
 import { RegistroProducao, Linha, Produto } from './types/database';
 import { useToast } from './lib/toast';
 import { sendWhatsAppMessage } from './lib/whatsapp';
-import { getNvidiaApiKey } from './lib/nvidia';
+import { chatNvidia } from './lib/nvidia';
 
 interface Contato {
     id: string;
@@ -523,12 +523,6 @@ const EnvioDeRegistros: React.FC = () => {
     const gerarMensagemIA = async (baseMsg: string) => {
         setIsGeneratingAI(true);
         try {
-            const apiKey = await getNvidiaApiKey();
-            if (!apiKey) {
-                toast('Chave da NVIDIA não configurada. Vá em Configurações.', 'error');
-                setIsGeneratingAI(false);
-                return;
-            }
             const prompt = `Você é um gestor de produção passando um briefing profissional para a diretoria. Escreva uma mensagem direta, objetiva e com tom de análise gerencial.
 
 REGRAS:
@@ -545,7 +539,7 @@ REGRAS:
 - Para cada linha com problema, mencione os principais motivos de parada e os minutos perdidos
 - Encerre com recomendações práticas baseadas nos dados de paradas
 - Paradas do tipo *REFEIÇÃO* ou *INTERVALO* são normais e programadas — NÃO aponte como problema
-- Use emojis com moderação 📊 ✅ ⚠️ 🔧 🚨
+- Use emojis com moderação 📊 ✅ ⚠️ 📈 🏭
 - No máximo 25 linhas
 - IMPORTANTE: use *apenas um asterisco* para negrito (ex: *texto em negrito*), NUNCA dois asteriscos
 
@@ -554,27 +548,11 @@ ${baseMsg}
 
 Escreva como um gestor de produção apresentando um briefing gerencial para a diretoria — profissional, direto e baseado nos dados.`;
 
-            const response = await fetch("/api/nvidia-chat", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    "Authorization": `Bearer ${apiKey}`
-                },
-                body: JSON.stringify({
-                    model: "nvidia/nemotron-3.5-super-vl-120b-a12b",
-                    messages: [{ role: "user", content: prompt }],
-                    temperature: 0.7
-                })
-            });
-
-            const data = await response.json();
-            let generatedText = data.choices?.[0]?.message?.content;
-            if (generatedText) {
-                generatedText = generatedText.replace(/\*\*/g, '*');
-                setMessageText(generatedText);
-            }
-        } catch (err) {
-            toast("Erro ao gerar mensagem com IA", 'error');
+            let generatedText = await chatNvidia([{ role: 'user', content: prompt }], { temperature: 0.7 });
+            generatedText = generatedText.replace(/\*\*/g, '*');
+            setMessageText(generatedText);
+        } catch (err: any) {
+            toast(err?.message || 'Erro ao gerar mensagem com IA', 'error');
         } finally {
             setIsGeneratingAI(false);
         }

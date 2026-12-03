@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { supabase } from './lib/supabase';
 import { Produto, Pedido, ItemPedido, Linha, EscalaProducao as EscalaRecord } from './types/database';
-import { getNvidiaApiKey, NVIDIA_CHAT_URL, NVIDIA_MODEL } from './lib/nvidia';
+import { chatNvidia } from './lib/nvidia';
 import {
   CalendarDays,
   ChevronRight,
@@ -103,63 +103,52 @@ const EscalaProducao: React.FC = () => {
 
   const otimizarComIA = async () => {
     if (backlog.length === 0) {
-      toast("Não há pedidos no backlog para otimizar.", 'warning');
+      toast('Não há pedidos no backlog para otimizar.', 'warning');
       return;
     }
 
     setIsOptimizing(true);
     try {
-      const apiKey = await getNvidiaApiKey();
-      if (!apiKey) { toast('Chave da NVIDIA não configurada. Vá em Configurações.', 'error'); return; }
-
-      // Preparar dados para a IA
       const contexto = {
-        backlog: backlog.map(b => ({
+        backlog: backlog.map((b) => ({
           id: b.id,
           produto: b.produtos?.nome,
           quantidade: b.quantidade,
-          entrega: b.pedido?.data_entrega
+          entrega: b.pedido?.data_entrega,
         })),
-        linhas: linhas.map(l => ({
+        linhas: linhas.map((l) => ({
           id: l.id,
           nome: l.nome,
           capacidades: backlog.reduce((acc, b) => {
             acc[b.produtos?.nome] = b.produtos?.capacidade_nominal || 7200;
             return acc;
-          }, {} as Record<string, number>)
+          }, {} as Record<string, number>),
         })),
-        data_inicio: selectedDate
+        data_inicio: selectedDate,
       };
 
       const prompt = `Você é um Engenheiro de PCP Sênior. Analise o seguinte cenário de produção de água mineral:
-      
-      ${JSON.stringify(contexto)}
 
-      Instruções Obrigatórias:
-      1. Priorize pedidos com data de entrega mais próxima.
-      2. Agrupe produtos idênticos na mesma linha para evitar trocas de setup.
-      3. Se houver ociosidade na semana, sugira produção para ESTOQUE.
-      4. Calcule o Lead Time final (ex: "Fábrica ocupada até Terça às 14h").
+${JSON.stringify(contexto)}
 
-      Responda ESTRITAMENTE em formato JSON com as chaves:
-      - "diagnostico": Um texto em português explicando a lógica usada.
-      - "programacao": Um array de objetos { "item_id": string, "linha_id": string, "turno": "1" | "2", "data": "YYYY-MM-DD" }
-      - "lead_time": Texto informando o prazo final de ocupação.`;
+Instruções Obrigatórias:
+1. Priorize pedidos com data de entrega mais próxima.
+2. Agrupe produtos idênticos na mesma linha para evitar trocas de setup.
+3. Se houver ociosidade na semana, sugira produção para ESTOQUE.
+4. Calcule o Lead Time final (ex: "Fábrica ocupada até Terça às 14h").
 
-      const response = await fetch(NVIDIA_CHAT_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': Bearer  },
-        body: JSON.stringify({ model: NVIDIA_MODEL, messages: [{ role: 'user', content: prompt }], temperature: 0.2 })
-      });
-      if (!response.ok) throw new Error(Erro );
-      const data = await response.json();
-      const text = data.choices?.[0]?.message?.content || '{}';
+Responda ESTRITAMENTE em formato JSON com as chaves:
+- "diagnostico": Um texto em português explicando a lógica usada.
+- "programacao": Um array de objetos { "item_id": string, "linha_id": string, "turno": "1" | "2", "data": "YYYY-MM-DD" }
+- "lead_time": Texto informando o prazo final de ocupação.`;
+
+      const text = await chatNvidia([{ role: 'user', content: prompt }], { temperature: 0.2 });
       const jsonMatch = text.match(/\{[\s\S]*\}/);
       const suggestion = JSON.parse(jsonMatch ? jsonMatch[0] : text);
       setAiSuggestion(suggestion);
-    } catch (err) {
-      console.error("Erro na otimização:", err);
-      toast("Falha na inteligência artificial. Tente novamente.", 'error');
+    } catch (err: any) {
+      console.error('Erro na otimização:', err);
+      toast(err?.message || 'Falha na inteligência artificial. Tente novamente.', 'error');
     } finally {
       setIsOptimizing(false);
     }

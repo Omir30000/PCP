@@ -1,33 +1,40 @@
-﻿export default async function handler(req, res) {
+﻿const NVIDIA_API_URL = 'https://integrate.api.nvidia.com/v1/chat/completions';
+
+export default async function handler(req, res) {
   if (req.method !== 'POST') {
-    res.status(405).json({ error: 'Method not allowed' });
-    return;
+    return res.status(405).json({ error: 'Método não permitido' });
   }
 
-  const auth = req.headers.authorization || '';
-  const bearer = auth.replace(/^Bearer\s+/i, '').trim();
-  const apiKey = bearer || process.env.NVIDIA_API_KEY || process.env.VITE_NVIDIA_API_KEY || '';
-
+  const apiKey = process.env.NVIDIA_API_KEY || process.env.VITE_NVIDIA_API_KEY || '';
   if (!apiKey) {
-    res.status(500).json({ error: 'Chave da NVIDIA não configurada no servidor.' });
-    return;
+    return res.status(500).json({ error: 'NVIDIA_API_KEY não configurada no servidor.' });
   }
 
   try {
-    const upstream = await fetch('https://integrate.api.nvidia.com/v1/chat/completions', {
+    const { model, messages, temperature, max_tokens } = req.body || {};
+    if (!model || !Array.isArray(messages)) {
+      return res.status(400).json({ error: 'Payload inválido: informe model e messages.' });
+    }
+
+    const upstream = await fetch(NVIDIA_API_URL, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${apiKey}`,
+        Authorization: `Bearer ${apiKey}`,
       },
-      body: JSON.stringify(req.body || {}),
+      body: JSON.stringify({
+        model,
+        messages,
+        temperature: temperature ?? 0.7,
+        ...(max_tokens ? { max_tokens } : {}),
+      }),
     });
 
     const text = await upstream.text();
     res.status(upstream.status);
     res.setHeader('Content-Type', upstream.headers.get('content-type') || 'application/json');
-    res.send(text);
+    return res.send(text);
   } catch (err) {
-    res.status(500).json({ error: err?.message || 'Erro no proxy NVIDIA' });
+    return res.status(500).json({ error: err?.message || 'Erro no proxy NVIDIA' });
   }
 }

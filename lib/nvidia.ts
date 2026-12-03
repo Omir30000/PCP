@@ -1,44 +1,32 @@
-import { supabase } from './supabase';
+export const NVIDIA_MODEL = 'nvidia/llama-3.1-nemotron-70b-instruct';
 
-let cachedKey: string | null = null;
-let cachedAt = 0;
-const CACHE_TTL_MS = 60_000;
+type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string };
 
-export const NVIDIA_CHAT_URL = '/api/nvidia-chat';
-export const NVIDIA_MODEL = 'nvidia/nemotron-3.5-super-vl-120b-a12b';
-
-export async function getNvidiaApiKey(forceRefresh = false): Promise<string> {
-  const envKey = (import.meta.env.VITE_NVIDIA_API_KEY as string) || '';
-
-  if (!forceRefresh && cachedKey && Date.now() - cachedAt < CACHE_TTL_MS) {
-    return cachedKey;
-  }
-
-  try {
-    const { data, error } = await supabase
-      .from('configuracoes_app')
-      .select('nvidia_api_key, groq_api_key')
-      .eq('id', 'default')
-      .maybeSingle();
-
-    if (!error) {
-      const dbKey = String((data as any)?.nvidia_api_key || (data as any)?.groq_api_key || '').trim();
-      if (dbKey) {
-        cachedKey = dbKey;
-        cachedAt = Date.now();
-        return cachedKey;
-      }
-    }
-  } catch {
-    // ignora e usa fallback
-  }
-
-  cachedKey = envKey.trim();
-  cachedAt = Date.now();
-  return cachedKey;
+interface ChatOptions {
+  temperature?: number;
+  max_tokens?: number;
 }
 
-export function clearNvidiaApiKeyCache() {
-  cachedKey = null;
-  cachedAt = 0;
+export async function chatNvidia(messages: ChatMessage[], options: ChatOptions = {}): Promise<string> {
+  const response = await fetch('/api/nvidia-chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: NVIDIA_MODEL,
+      messages,
+      temperature: options.temperature ?? 0.7,
+      ...(options.max_tokens ? { max_tokens: options.max_tokens } : {}),
+    }),
+  });
+
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    const msg = data?.error || data?.message || `Erro na API NVIDIA (${response.status})`;
+    throw new Error(msg);
+  }
+
+  const content = data?.choices?.[0]?.message?.content;
+  if (typeof content !== 'string') throw new Error('Resposta inválida da API NVIDIA');
+  return content;
 }
