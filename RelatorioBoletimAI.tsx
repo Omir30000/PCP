@@ -344,6 +344,177 @@ const RelatorioBoletimAI: React.FC = () => {
     return { linesSummary, factoryTotals, diffDays };
   }, [registros, dataInicio, dataFim, filtroTurno, linhas]);
 
+  const montarBoletimLocal = () => {
+    if (analytics.factoryTotals.totalUnits === 0) {
+      toast('Não há dados de produção para analisar no período selecionado.', 'warning');
+      return;
+    }
+
+    const parseMinutos = (valor: any): number => {
+      if (valor == null) return 0;
+      if (typeof valor === 'number') return valor;
+      const s = String(valor).toLowerCase().trim();
+      if (s.includes('h') && !s.includes('min')) return Math.round((parseFloat(s) || 0) * 60);
+      if (s.includes('min')) return parseInt(s, 10) || 0;
+      return parseInt(s, 10) || 0;
+    };
+
+    const registrosFiltradosTurno = filtroTurno === 'GLOBAL'
+      ? registros
+      : registros.filter(r => r.turno === filtroTurno);
+
+    const linhasParaRelatorio = analytics.linesSummary
+      .filter(l => l.status === 'active')
+      .map(l => {
+        const numero = l.id;
+        const regsDaLinha = registrosFiltradosTurno.filter(r => extrairNumeroLinha(r.linha_producao) === numero);
+        const metaUnidades = Math.round(l.capNominal);
+        const turnosMap: Record<string, {
+          equipamentos: Record<string, { totalMin: number; quantidade: number; tipos: string[]; motivos: string[] }>;
+          observacoes: string[];
+        }> = {};
+
+        regsDaLinha.forEach(r => {
+          const nomeTurno = r.turno || 'NÃO INFORMADO';
+          if (!turnosMap[nomeTurno]) turnosMap[nomeTurno] = { equipamentos: {}, observacoes: [] };
+          (Array.isArray(r.paradas) ? r.paradas : []).forEach((p: any) => {
+            const chave = String(p.maquina || p.maquina_id || p.equipamento || 'GERAL').toUpperCase();
+            if (!turnosMap[nomeTurno].equipamentos[chave]) {
+              turnosMap[nomeTurno].equipamentos[chave] = { totalMin: 0, quantidade: 0, tipos: [], motivos: [] };
+            }
+            const slot = turnosMap[nomeTurno].equipamentos[chave];
+            slot.totalMin += parseMinutos(p.duracao);
+            slot.quantidade += 1;
+            const tipo = String(p.tipo || 'Não Planejada');
+            if (!slot.tipos.includes(tipo)) slot.tipos.push(tipo);
+            const motivo = String(p.motivo || 'NÃO INFORMADO');
+            if (!slot.motivos.includes(motivo)) slot.motivos.push(motivo);
+          });
+          if (r.observacoes) turnosMap[nomeTurno].observacoes.push(String(r.observacoes));
+        });
+
+        const turnos = Object.entries(turnosMap).map(([nomeTurno, v]) => {
+          const turnoLabel = nomeTurno === '1º Turno' ? 'Dia' : nomeTurno === '2º Turno' ? 'Noite' : nomeTurno;
+          return {
+            nome: nomeTurno,
+            rotulo: turnoLabel,
+            emoji: nomeTurno === '1º Turno' ? '🌞' : nomeTurno === '2º Turno' ? '🌙' : '🔸',
+            ocorrencias: Object.entries(v.equipamentos).map(([equip, dados]) => ({
+              equipamento: equip,
+              totalMin: dados.totalMin,
+              quantidade: dados.quantidade,
+              tipos: dados.tipos,
+              motivos: dados.motivos
+            })),
+            observacoes: v.observacoes
+          };
+        });
+
+        const realUnidades = Math.round(l.producaoTotal);
+        const aderencia = metaUnidades > 0 ? Math.round((realUnidades / metaUnidades) * 100) : 0;
+        return {
+          numero,
+          nome: `LINHA ${String(numero).padStart(2, '0')}`,
+          rotuloCurto: `L${numero}`,
+          metaUnidades,
+          realUnidades,
+          aderencia,
+          atingiuMeta: aderencia >= 100,
+          produtoPrincipal: l.skusSummary[0]?.nome || null,
+          producaoGarrafas: l.producaoTotal,
+          turnos
+        };
+      });
+
+    const realGeralUnidades = linhasParaRelatorio.reduce((acc, l) => acc + l.realUnidades, 0);
+    const metaGeralUnidades = linhasParaRelatorio.reduce((acc, l) => acc + l.metaUnidades, 0);
+    const aderenciaGeral = metaGeralUnidades > 0 ? Math.round((realGeralUnidades / metaGeralUnidades) * 100) : 0;
+    const gapGeral = metaGeralUnidades - realGeralUnidades;
+    const ranking = [...linhasParaRelatorio]
+      .sort((a, b) => b.aderencia - a.aderencia)
+      .map((l, i) => ({
+        linha: l.rotuloCurto,
+        aderencia: l.aderencia,
+        medalha: i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : String(i + 1),
+        atingiuMeta: l.atingiuMeta
+      }));
+
+    const formatarNumero = (n: number) => new Intl.NumberFormat('pt-BR').format(Math.round(n || 0));
+    const periodoLabel = formatarDataBR(dataInicio);
+    const linhaSep = '━━━━━━━━━━━━━━━━━━━━━━';
+
+    const blocoLinhas = linhasParaRelatorio.map((linha) => {
+      const turnosTxt = linha.turnos.map((turno) => {
+        const equipamentosBase = ['SOPRO', 'ENCHEDORA', 'ROTULADORA', 'EMPACOTADORA', 'PALETIZADORA'];
+        const mapa = new Map(turno.ocorrencias.map((o) => [o.equipamento.toUpperCase(), o]));
+        const nomes = [...equipamentosBase, ...turno.ocorrencias.map(o => o.equipamento.toUpperCase()).filter(n => !equipamentosBase.includes(n))];
+        const unicos = Array.from(new Set(nomes));
+        const linhasEq = unicos.map((nome) => {
+          const oc = mapa.get(nome);
+          const label = nome.charAt(0) + nome.slice(1).toLowerCase();
+          if (!oc || !oc.totalMin) return `${label}: sem ocorrências.`;
+          const motivos = oc.motivos.filter(m => m && m !== 'NÃO INFORMADO').join(', ');
+          const tipoTxt = oc.tipos.length ? ` (${oc.tipos.join(', ')})` : '';
+          const motivoTxt = motivos ? ` por ${motivos}` : '';
+          return `${label}: ${oc.totalMin} minutos de parada${oc.quantidade > 1 ? 's' : ''}${tipoTxt}${motivoTxt}.`;
+        }).join('\n');
+        return `${turno.emoji} Turno ${turno.rotulo}\n${linhasEq}`;
+      }).join('\n\n');
+
+      const todasOc = linha.turnos.flatMap(t => t.ocorrencias);
+      const maior = [...todasOc].sort((a, b) => b.totalMin - a.totalMin)[0];
+      const impacto = maior && maior.totalMin > 0
+        ? `${maior.equipamento.charAt(0) + maior.equipamento.slice(1).toLowerCase()} concentrou ${maior.totalMin} minutos de parada, reduzindo a aderência para ${linha.aderencia}% (${formatarNumero(linha.metaUnidades - linha.realUnidades)} unidades abaixo da meta).`
+        : `Sem paradas registradas relevantes; desempenho ficou em ${linha.aderencia}% da meta.`;
+
+      return [
+        `🏭 ${linha.nome} | Meta: ${formatarNumero(linha.metaUnidades)} | Real: ${formatarNumero(linha.realUnidades)} (${linha.aderencia}%)`,
+        `📦 Produto: ${linha.produtoPrincipal || 'NÃO INFORMADO'}`,
+        `🥤 Produção: ${formatarNumero(linha.realUnidades)} unidades`,
+        turnosTxt || '🔸 Turno Não informado\nSopro: sem ocorrências.\nEnchedora: sem ocorrências.\nRotuladora: sem ocorrências.\nEmpacotadora: sem ocorrências.\nPaletizadora: sem ocorrências.',
+        `⚠️ Principal impacto: ${impacto}`
+      ].join('\n');
+    }).join(`\n${linhaSep}\n`);
+
+    const ocorrenciasGerais = linhasParaRelatorio.flatMap(l => l.turnos.flatMap(t => t.ocorrencias.map(o => ({ ...o, linha: l.rotuloCurto }))));
+    const topOc = [...ocorrenciasGerais].sort((a, b) => b.totalMin - a.totalMin).slice(0, 3);
+    const padroes = [
+      topOc[0] ? `${topOc[0].equipamento} na ${topOc[0].linha} foi o maior foco de perda, com ${topOc[0].totalMin} minutos acumulados.` : `Não houve paradas significativas registradas no período.`,
+      topOc[1] ? `${topOc[1].equipamento} na ${topOc[1].linha} também impactou o resultado, somando ${topOc[1].totalMin} minutos.` : `As linhas com produção ativa mantiveram ocorrências pontuais.`,
+      ...ranking.slice(0, 2).map(r => `${r.linha} encerrou com ${r.aderencia}% de aderência ao plano.`),
+      `Gap total do período: ${formatarNumero(gapGeral)} unidades (${aderenciaGeral}% de aderência geral).`
+    ].slice(0, 5);
+
+    const resumo = `No período de ${periodoLabel}${dataInicio !== dataFim ? ` a ${formatarDataBR(dataFim)}` : ''}, a fábrica produziu ${formatarNumero(realGeralUnidades)} de ${formatarNumero(metaGeralUnidades)} unidades, com aderência geral de ${aderenciaGeral}% e gap de ${formatarNumero(gapGeral)} unidades. ` +
+      linhasParaRelatorio.map(l => `${l.nome} entregou ${formatarNumero(l.realUnidades)} unidades (${l.aderencia}% da meta de ${formatarNumero(l.metaUnidades)}), com gap de ${formatarNumero(Math.max(l.metaUnidades - l.realUnidades, 0))} unidades.`).join(' ') +
+      ` Recomenda-se priorizar a eliminação das principais causas de parada para recuperação do volume planejado.`;
+
+    const texto = [
+      `📊 PRINCIPAIS OCORRÊNCIAS PRODUÇÃO – ${periodoLabel}`,
+      linhaSep,
+      blocoLinhas,
+      linhaSep,
+      `📈 RESULTADO GERAL – ${periodoLabel}`,
+      `🎯 Meta: ${formatarNumero(metaGeralUnidades)} unidades`,
+      `📦 Real: ${formatarNumero(realGeralUnidades)} unidades`,
+      `📊 Aderência ao Plano: ${aderenciaGeral}%`,
+      `📉 Gap: ${formatarNumero(gapGeral)} unidades`,
+      linhaSep,
+      '🏆 RANKING DE ADERÊNCIA',
+      ...ranking.map(r => `${r.medalha} ${r.linha} – ${r.aderencia}%${r.atingiuMeta ? ' ✅' : ''}`),
+      linhaSep,
+      '📌 PADRÕES DO DIA',
+      ...padroes.map((p, i) => `${i + 1} ${p}`),
+      linhaSep,
+      '🎯 RESUMO GERENCIAL',
+      resumo
+    ].join('\n');
+
+    setInsights(normalizarBoletim(texto));
+    setSelectedContact('');
+    setIsModalOpen(true);
+  };
+
   const generateAIInsights = async () => {
     if (analytics.factoryTotals.totalUnits === 0) {
       toast('Não há dados de produção para analisar no período selecionado.', 'warning');
@@ -596,6 +767,16 @@ REGRAS:
           >
             {isGeneratingInsights ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
             Gerar Insights
+          </button>
+
+          <button
+            onClick={montarBoletimLocal}
+            disabled={isGeneratingInsights || analytics.factoryTotals.totalUnits === 0}
+            className="px-6 py-3 bg-emerald-600 text-white rounded-xl text-xs font-black uppercase tracking-widest hover:bg-emerald-700 active:scale-95 transition-all flex items-center gap-2 shadow-lg shadow-emerald-500/20 disabled:opacity-50"
+            title="Gera o boletim direto pelo sistema, sem IA"
+          >
+            <MessageSquareQuote className="w-4 h-4" />
+            Insight 2
           </button>
 
           <button
@@ -941,14 +1122,24 @@ REGRAS:
                     <MessageSquareQuote className="w-3 h-3 text-violet-400/70" /> Boletim
                   </label>
                   {!isGeneratingInsights && insights && (
-                    <button
-                      onClick={generateAIInsights}
-                      disabled={isGeneratingInsights || analytics.factoryTotals.totalUnits === 0}
-                      className="text-[9px] font-black text-violet-400 hover:text-violet-300 uppercase tracking-wider transition-colors flex items-center gap-1.5"
-                    >
-                      <Sparkles className="w-3 h-3" />
-                      Regenerar
-                    </button>
+                    <div className="flex items-center gap-3">
+                      <button
+                        onClick={montarBoletimLocal}
+                        disabled={isGeneratingInsights || analytics.factoryTotals.totalUnits === 0}
+                        className="text-[9px] font-black text-emerald-400 hover:text-emerald-300 uppercase tracking-wider transition-colors flex items-center gap-1.5"
+                      >
+                        <MessageSquareQuote className="w-3 h-3" />
+                        Regenerar (Sistema)
+                      </button>
+                      <button
+                        onClick={generateAIInsights}
+                        disabled={isGeneratingInsights || analytics.factoryTotals.totalUnits === 0}
+                        className="text-[9px] font-black text-violet-400 hover:text-violet-300 uppercase tracking-wider transition-colors flex items-center gap-1.5"
+                      >
+                        <Sparkles className="w-3 h-3" />
+                        Regenerar (IA)
+                      </button>
+                    </div>
                   )}
                 </div>
 
