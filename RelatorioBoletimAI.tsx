@@ -26,7 +26,6 @@ import {
   Target,
   BarChart3,
   BrainCircuit,
-  Sparkles,
   MessageSquareQuote,
   X,
   User,
@@ -35,7 +34,6 @@ import {
 } from 'lucide-react';
 import { useToast } from './lib/toast';
 import { sendWhatsAppMessage } from './lib/whatsapp';
-import { chatNvidia } from './lib/nvidia';
 
 interface Contato {
   id: string;
@@ -90,9 +88,8 @@ const RelatorioBoletimAI: React.FC = () => {
   const [produtos, setProdutos] = useState<any[]>([]);
   const [filtroTurno, setFiltroTurno] = useState<'GLOBAL' | '1º Turno' | '2º Turno'>('GLOBAL');
 
-  // Estados para IA
+  // Estados do boletim
   const [insights, setInsights] = useState<string>('');
-  const [isGeneratingInsights, setIsGeneratingInsights] = useState(false);
 
   // Estados do Modal de Envio
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -515,192 +512,6 @@ const RelatorioBoletimAI: React.FC = () => {
     setIsModalOpen(true);
   };
 
-  const generateAIInsights = async () => {
-    if (analytics.factoryTotals.totalUnits === 0) {
-      toast('Não há dados de produção para analisar no período selecionado.', 'warning');
-      return;
-    }
-
-    setIsGeneratingInsights(true);
-    setInsights('');
-
-    const parseMinutos = (valor: any): number => {
-      if (valor == null) return 0;
-      if (typeof valor === 'number') return valor;
-      const s = String(valor).toLowerCase().trim();
-      if (s.includes('h') && !s.includes('min')) return Math.round((parseFloat(s) || 0) * 60);
-      if (s.includes('min')) return parseInt(s, 10) || 0;
-      return parseInt(s, 10) || 0;
-    };
-
-    const registrosFiltradosTurno = filtroTurno === 'GLOBAL'
-      ? registros
-      : registros.filter(r => r.turno === filtroTurno);
-
-    const linhasParaRelatorio = analytics.linesSummary
-      .filter(l => l.status === 'active')
-      .map(l => {
-        const numero = l.id;
-        const regsDaLinha = registrosFiltradosTurno.filter(r => extrairNumeroLinha(r.linha_producao) === numero);
-
-        const metaUnidades = Math.round(l.capNominal);
-
-        const turnosMap: Record<string, {
-          equipamentos: Record<string, { totalMin: number; quantidade: number; tipos: string[]; motivos: string[] }>;
-          observacoes: string[];
-        }> = {};
-        regsDaLinha.forEach(r => {
-          const nomeTurno = r.turno || 'NÃO INFORMADO';
-          if (!turnosMap[nomeTurno]) turnosMap[nomeTurno] = { equipamentos: {}, observacoes: [] };
-          (Array.isArray(r.paradas) ? r.paradas : []).forEach((p: any) => {
-            const chave = String(p.maquina || p.maquina_id || p.equipamento || 'GERAL').toUpperCase();
-            if (!turnosMap[nomeTurno].equipamentos[chave]) {
-              turnosMap[nomeTurno].equipamentos[chave] = { totalMin: 0, quantidade: 0, tipos: [], motivos: [] };
-            }
-            const slot = turnosMap[nomeTurno].equipamentos[chave];
-            slot.totalMin += parseMinutos(p.duracao);
-            slot.quantidade += 1;
-            const tipo = String(p.tipo || 'Não Planejada');
-            if (!slot.tipos.includes(tipo)) slot.tipos.push(tipo);
-            const motivo = String(p.motivo || 'NÃO INFORMADO');
-            if (!slot.motivos.includes(motivo)) slot.motivos.push(motivo);
-          });
-          if (r.observacoes) turnosMap[nomeTurno].observacoes.push(String(r.observacoes));
-        });
-
-        const turnos = Object.entries(turnosMap).map(([nomeTurno, v]) => {
-          const turnoLabel = nomeTurno === '1º Turno' ? 'Dia' : nomeTurno === '2º Turno' ? 'Noite' : nomeTurno;
-          return {
-            nome: nomeTurno,
-            rotulo: turnoLabel,
-            emoji: nomeTurno === '1º Turno' ? '🌞' : nomeTurno === '2º Turno' ? '🌙' : '🔸',
-            ocorrencias: Object.entries(v.equipamentos).map(([equip, dados]) => ({
-              equipamento: equip,
-              totalMin: dados.totalMin,
-              quantidade: dados.quantidade,
-              tipos: dados.tipos,
-              motivos: dados.motivos
-            })),
-            observacoes: v.observacoes
-          };
-        });
-
-        const realUnidades = Math.round(l.producaoTotal);
-        const aderencia = metaUnidades > 0 ? Math.round((realUnidades / metaUnidades) * 100) : 0;
-
-        return {
-          numero,
-          nome: `LINHA ${String(numero).padStart(2, '0')}`,
-          rotuloCurto: `L${numero}`,
-          metaUnidades,
-          realUnidades,
-          aderencia,
-          atingiuMeta: aderencia >= 100,
-          produtoPrincipal: l.skusSummary[0]?.nome || null,
-          producaoGarrafas: l.producaoTotal,
-          turnos
-        };
-      });
-
-    const realGeralUnidades = linhasParaRelatorio.reduce((acc, l) => acc + l.realUnidades, 0);
-    const metaGeralUnidades = linhasParaRelatorio.reduce((acc, l) => acc + l.metaUnidades, 0);
-    const aderenciaGeral = metaGeralUnidades > 0 ? Math.round((realGeralUnidades / metaGeralUnidades) * 100) : 0;
-    const gapGeral = metaGeralUnidades - realGeralUnidades;
-
-    const ranking = [...linhasParaRelatorio]
-      .sort((a, b) => b.aderencia - a.aderencia)
-      .map((l, i) => ({
-        linha: l.rotuloCurto,
-        aderencia: l.aderencia,
-        medalha: i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : String(i + 1),
-        atingiuMeta: l.atingiuMeta
-      }));
-
-    const formatarNumero = (n: number) => new Intl.NumberFormat('pt-BR').format(Math.round(n || 0));
-    const periodoLabel = formatarDataBR(dataInicio);
-    const linhaSep = '━━━━━━━━━━━━━━━━━━━━━━';
-
-    const blocoLinhas = linhasParaRelatorio.map((linha) => {
-      const turnosTxt = linha.turnos.map((turno) => {
-        const equipamentosTxt = turno.ocorrencias.map((oc) => {
-          if (!oc.totalMin) return `${oc.equipamento}: sem ocorrências.`;
-          const motivos = oc.motivos.filter(m => m && m !== 'NÃO INFORMADO').join(', ');
-          const motivoTxt = motivos ? ` (${motivos})` : '';
-          return `${oc.equipamento}: ${oc.totalMin} min de parada${oc.quantidade > 1 ? 's' : ''}${motivoTxt}.`;
-        }).join('\n');
-        return `${turno.emoji} Turno ${turno.rotulo}\n${equipamentosTxt}`;
-      }).join('\n\n');
-
-      return [
-        `🏭 ${linha.nome} | Meta: ${formatarNumero(linha.metaUnidades)} | Real: ${formatarNumero(linha.realUnidades)} (${linha.aderencia}%)`,
-        `📦 Produto: ${linha.produtoPrincipal || 'NÃO INFORMADO'}`,
-        `🥤 Produção: ${formatarNumero(linha.realUnidades)} unidades`,
-        turnosTxt,
-        '⚠️ Principal impacto: <descrever objetivamente o maior impacto da linha com base nos dados>'
-      ].join('\n');
-    }).join(`\n${linhaSep}\n`);
-
-    const prompt = `Você é um analista sênior de produção industrial. Gere APENAS o boletim final em texto puro, pronto para WhatsApp, sem comentários, sem markdown e sem texto antes/depois.
-
-DADOS REAIS (use somente estes dados):
-Período: ${periodoLabel}${dataInicio !== dataFim ? ` até ${formatarDataBR(dataFim)}` : ''}
-${JSON.stringify(linhasParaRelatorio, null, 2)}
-
-RESULTADO GERAL CALCULADO:
-- Meta total: ${formatarNumero(metaGeralUnidades)} unidades
-- Real total: ${formatarNumero(realGeralUnidades)} unidades
-- Aderência ao plano: ${aderenciaGeral}%
-- Gap: ${formatarNumero(gapGeral)} unidades
-
-RANKING CALCULADO (ordem obrigatória):
-${ranking.map(r => `${r.medalha} ${r.linha} – ${r.aderencia}%${r.atingiuMeta ? ' ✅' : ''}`).join('\n')}
-
-MODELO OBRIGATÓRIO (mantenha estrutura, emojis e separadores; preencha os campos <>):
-📊 PRINCIPAIS OCORRÊNCIAS PRODUÇÃO – ${periodoLabel}
-${linhaSep}
-${blocoLinhas}
-${linhaSep}
-📈 RESULTADO GERAL – ${periodoLabel}
-🎯 Meta: ${formatarNumero(metaGeralUnidades)} unidades
-📦 Real: ${formatarNumero(realGeralUnidades)} unidades
-📊 Aderência ao Plano: ${aderenciaGeral}%
-📉 Gap: ${formatarNumero(gapGeral)} unidades
-${linhaSep}
-🏆 RANKING DE ADERÊNCIA
-${ranking.map(r => `${r.medalha} ${r.linha} – ${r.aderencia}%${r.atingiuMeta ? ' ✅' : ''}`).join('\n')}
-${linhaSep}
-📌 PADRÕES DO DIA
-1 <padrão 1>
-2 <padrão 2>
-3 <padrão 3>
-4 <padrão 4>
-5 <padrão 5>
-${linhaSep}
-🎯 RESUMO GERENCIAL
-<4 a 6 frases objetivas, citando linhas e números, sem comparar turnos>
-
-REGRAS:
-- Português do Brasil.
-- Texto puro (proibido markdown, asteriscos, underscores, crases, tabelas).
-- Não invente dados, horários, causas ou números.
-- Não liste horários início/fim de paradas; só tempo total por equipamento (já fornecido).
-- Use ponto como separador de milhar.
-- Use apenas UNIDADES; nunca paletes.
-- No ranking, use exatamente as linhas e ordem fornecidas, sem repetir.
-- Substitua apenas os trechos entre <>; mantenha o restante do formato.`;
-    try {
-      const content = await chatNvidia([{ role: 'user', content: prompt }], { temperature: 0.2, max_tokens: 4000 });
-      setInsights(normalizarBoletim(content));
-      setSelectedContact('');
-      setIsModalOpen(true);
-    } catch (err: any) {
-      console.error('Erro ao gerar insights:', err);
-      setInsights(`Ops! Ocorreu um erro: ${err.message || 'Conexão falhou'}. Verifique a chave NVIDIA_API_KEY no servidor.`);
-    } finally {
-      setIsGeneratingInsights(false);
-    }
-  };
-
   return (
     <div className="w-full max-w-[98%] mx-auto space-y-8 animate-in fade-in duration-500 pb-12 font-sans text-slate-900 print:text-black">
 
@@ -712,7 +523,7 @@ REGRAS:
           </div>
           <div>
             <h2 className="text-xl font-bold uppercase tracking-tight text-white leading-tight">Boletim Inteligente</h2>
-            <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest leading-none mt-1">Insights via NVIDIA</p>
+            <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest leading-none mt-1">Boletim automático</p>
           </div>
         </div>
 
@@ -761,22 +572,13 @@ REGRAS:
           </button>
 
           <button
-            onClick={generateAIInsights}
-            disabled={isGeneratingInsights || analytics.factoryTotals.totalUnits === 0}
-            className="px-6 py-3 bg-indigo-600 text-white rounded-xl text-xs font-black uppercase tracking-widest hover:bg-indigo-700 active:scale-95 transition-all flex items-center gap-2 shadow-lg shadow-indigo-500/20 disabled:opacity-50"
-          >
-            {isGeneratingInsights ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-            Gerar Insights
-          </button>
-
-          <button
             onClick={montarBoletimLocal}
-            disabled={isGeneratingInsights || analytics.factoryTotals.totalUnits === 0}
-            className="px-6 py-3 bg-emerald-600 text-white rounded-xl text-xs font-black uppercase tracking-widest hover:bg-emerald-700 active:scale-95 transition-all flex items-center gap-2 shadow-lg shadow-emerald-500/20 disabled:opacity-50"
-            title="Gera o boletim direto pelo sistema, sem IA"
+            disabled={analytics.factoryTotals.totalUnits === 0}
+            className="px-6 py-3 bg-indigo-600 text-white rounded-xl text-xs font-black uppercase tracking-widest hover:bg-indigo-700 active:scale-95 transition-all flex items-center gap-2 shadow-lg shadow-indigo-500/20 disabled:opacity-50"
+            title="Gera o boletim direto pelo sistema"
           >
             <MessageSquareQuote className="w-4 h-4" />
-            Insight 2
+            Gerar Insights
           </button>
 
           <button
@@ -1039,12 +841,12 @@ REGRAS:
             <div className="flex items-center gap-5">
               <ShieldCheck className="w-10 h-10 text-slate-400" />
               <div>
-                <p className="text-[11px] font-black text-slate-800 uppercase tracking-widest leading-none mb-1">Consolidação Industrial Nexus PCP AI</p>
-                <p className="text-[8px] font-bold text-slate-400 uppercase tracking-[0.3em]">Motor Analítico NVIDIA • Dashboard v2.6</p>
+                <p className="text-[11px] font-black text-slate-800 uppercase tracking-widest leading-none mb-1">Consolidação Industrial Nexus PCP</p>
+                <p className="text-[8px] font-bold text-slate-400 uppercase tracking-[0.3em]">Dashboard v2.6</p>
               </div>
             </div>
             <div className="text-right">
-              <p className="text-[10px] font-black text-indigo-900 uppercase tracking-widest italic">Nexus Intelligence AI Core</p>
+              <p className="text-[10px] font-black text-indigo-900 uppercase tracking-widest italic">Nexus PCP</p>
               <p className="text-[8px] font-bold text-slate-400 uppercase mt-1 tracking-widest">{new Date().toLocaleString('pt-BR')}</p>
             </div>
           </div>
@@ -1075,7 +877,7 @@ REGRAS:
                 <div>
                   <h2 className="text-base font-black text-white uppercase tracking-wider">Boletim de Ocorrências</h2>
                   <p className="text-[9px] font-bold text-slate-600 uppercase tracking-widest">
-                    Gerado por IA NVIDIA — Nexus PCP
+                    Gerado pelo sistema — Nexus PCP
                   </p>
                 </div>
               </div>
@@ -1121,58 +923,24 @@ REGRAS:
                   <label className="text-[9px] font-black text-slate-500 uppercase tracking-[0.15em] flex items-center gap-2">
                     <MessageSquareQuote className="w-3 h-3 text-violet-400/70" /> Boletim
                   </label>
-                  {!isGeneratingInsights && insights && (
-                    <div className="flex items-center gap-3">
-                      <button
-                        onClick={montarBoletimLocal}
-                        disabled={isGeneratingInsights || analytics.factoryTotals.totalUnits === 0}
-                        className="text-[9px] font-black text-emerald-400 hover:text-emerald-300 uppercase tracking-wider transition-colors flex items-center gap-1.5"
-                      >
-                        <MessageSquareQuote className="w-3 h-3" />
-                        Regenerar (Sistema)
-                      </button>
-                      <button
-                        onClick={generateAIInsights}
-                        disabled={isGeneratingInsights || analytics.factoryTotals.totalUnits === 0}
-                        className="text-[9px] font-black text-violet-400 hover:text-violet-300 uppercase tracking-wider transition-colors flex items-center gap-1.5"
-                      >
-                        <Sparkles className="w-3 h-3" />
-                        Regenerar (IA)
-                      </button>
-                    </div>
+                  {insights && (
+                    <button
+                      onClick={montarBoletimLocal}
+                      disabled={analytics.factoryTotals.totalUnits === 0}
+                      className="text-[9px] font-black text-violet-400 hover:text-violet-300 uppercase tracking-wider transition-colors flex items-center gap-1.5"
+                    >
+                      <MessageSquareQuote className="w-3 h-3" />
+                      Regenerar
+                    </button>
                   )}
                 </div>
 
-                {isGeneratingInsights ? (
-                  <div className="w-full bg-black/40 border border-violet-500/20 rounded-2xl p-8 min-h-[200px] flex flex-col items-center justify-center gap-4">
-                    <div className="relative">
-                      <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-violet-500/20 to-purple-500/10 flex items-center justify-center ring-1 ring-violet-500/30">
-                        <BrainCircuit className="w-7 h-7 text-violet-400 animate-pulse" />
-                      </div>
-                      <div className="absolute -top-1 -right-1">
-                        <div className="w-4 h-4 rounded-full bg-violet-500 flex items-center justify-center">
-                          <Sparkles className="w-2.5 h-2.5 text-white animate-pulse" />
-                        </div>
-                      </div>
-                    </div>
-                    <div className="text-center">
-                      <p className="text-violet-400 font-black text-xs uppercase tracking-wider">Gerando boletim com IA</p>
-                      <p className="text-slate-600 text-[9px] font-bold uppercase tracking-widest mt-1.5">IA (NVIDIA) analisando os dados...</p>
-                    </div>
-                    <div className="flex gap-1.5">
-                      <div className="w-2 h-2 rounded-full bg-violet-500/60 animate-bounce" style={{ animationDelay: '0ms' }} />
-                      <div className="w-2 h-2 rounded-full bg-violet-500/60 animate-bounce" style={{ animationDelay: '150ms' }} />
-                      <div className="w-2 h-2 rounded-full bg-violet-500/60 animate-bounce" style={{ animationDelay: '300ms' }} />
-                    </div>
-                  </div>
-                ) : (
-                  <textarea
-                    value={insights}
-                    onChange={(e) => setInsights(e.target.value)}
-                    className="w-full bg-white border border-slate-200 rounded-2xl p-4 text-xs font-bold text-slate-900 transition-all outline-none min-h-[320px] focus:border-violet-500/50 placeholder-slate-400 resize-none leading-relaxed font-mono"
-                    placeholder="O boletim gerado pela IA será exibido aqui..."
-                  />
-                )}
+                <textarea
+                  value={insights}
+                  onChange={(e) => setInsights(e.target.value)}
+                  className="w-full bg-white border border-slate-200 rounded-2xl p-4 text-xs font-bold text-slate-900 transition-all outline-none min-h-[320px] focus:border-violet-500/50 placeholder-slate-400 resize-none leading-relaxed font-mono"
+                  placeholder="O boletim gerado pelo sistema será exibido aqui..."
+                />
               </div>
 
               {/* Ações */}
