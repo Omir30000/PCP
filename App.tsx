@@ -12,6 +12,7 @@ import Relatorios from './Relatorios';
 import RelatoriosProdutos from './RelatoriosProdutos';
 import RelatoriosDowntime from './RelatoriosDowntime';
 import RelatorioRegistros from './RelatorioRegistros';
+import RelatorioApontamentoConferencia from './RelatorioApontamentoConferencia';
 import EnvioDeRegistros from './Envio de Registros';
 import RelatorioAnaliticoPorLinha from './RelatorioAnaliticoPorLinha';
 import CalendarioVendas from './CalendarioVendas';
@@ -88,6 +89,7 @@ type Tab =
   | 'relatorios_downtime_horas'
   | 'relatorio_downtime_tecnico'
   | 'relatorio_registros'
+  | 'relatorio_apontamento_conferencia'
   | 'analise_gargalos'
   | 'calendario_vendas'
   | 'relatorio_boletim'
@@ -164,13 +166,13 @@ const App: React.FC = () => {
     const perms = new Set<string>(base);
     if (role === 'admin') {
       ['kanban', 'vendas', 'dashboard_vendas', 'calendario_vendas', 'produtos', 'usuarios', 'configuracoes',
-       'analise_disponibilidade', 'relatorios', 'relatorio_boletim', 'top5_equipamentos',
+       'analise_disponibilidade', 'relatorios', 'relatorio_boletim', 'relatorio_apontamento_conferencia', 'top5_equipamentos',
        'relatorios_downtime', 'relatorios_downtime_horas', 'relatorio_downtime_tecnico',
        'analise_gargalos', 'relatorio_boletim_pro', 'relatorio_boletim_ai',
        'relatorio_consumo_agua', 'relatorio_consumo_agua_sku', 'dados_poco',
        'analitica_downtime_ai', 'downtime_horas_ia', 'relatorio_downtime_maquina'].forEach(t => perms.add(t));
     } else if (role === 'lider') {
-      ['analise_disponibilidade', 'relatorios', 'relatorio_boletim', 'top5_equipamentos',
+      ['analise_disponibilidade', 'relatorios', 'relatorio_boletim', 'relatorio_apontamento_conferencia', 'top5_equipamentos',
        'relatorios_downtime', 'relatorios_downtime_horas', 'relatorio_downtime_tecnico',
        'analise_gargalos', 'relatorio_boletim_pro', 'relatorio_boletim_ai',
        'relatorio_consumo_agua', 'relatorio_consumo_agua_sku', 'dados_poco',
@@ -402,6 +404,7 @@ const App: React.FC = () => {
                 {screenPermissions.has('analise_disponibilidade') && <NavItem id="analise_disponibilidade" icon={Scale} label="Balanço" isSubItem={isSidebarExpanded} />}
                 {screenPermissions.has('relatorios') && <NavItem id="relatorios" icon={FileText} label="Boletim" isSubItem={isSidebarExpanded} />}
                 {screenPermissions.has('relatorio_boletim') && <NavItem id="relatorio_boletim" icon={Calculator} label="Boletim Turno" isSubItem={isSidebarExpanded} />}
+                {screenPermissions.has('relatorio_apontamento_conferencia') && <NavItem id="relatorio_apontamento_conferencia" icon={ClipboardPenLine} label="Apontamento Confer?ncia" isSubItem={isSidebarExpanded} />}
                 {screenPermissions.has('top5_equipamentos') && <NavItem id="top5_equipamentos" icon={Gauge} label="Top 5 Equipamentos" isSubItem={isSidebarExpanded} />}
                 {screenPermissions.has('relatorios_downtime') && <NavItem id="relatorios_downtime" icon={ZapOff} label="Downtime (Min)" isSubItem={isSidebarExpanded} />}
                 {screenPermissions.has('relatorios_downtime_horas') && <NavItem id="relatorios_downtime_horas" icon={Clock} label="Downtime (Horas)" isSubItem={isSidebarExpanded} />}
@@ -532,6 +535,7 @@ const App: React.FC = () => {
           {activeTab === 'analise_gargalos' && <RelatorioAnaliticoPorLinha />}
           {activeTab === 'calendario_vendas' && <CalendarioVendas />}
           {activeTab === 'relatorio_boletim' && <RelatorioBoletim />}
+          {activeTab === 'relatorio_apontamento_conferencia' && <RelatorioApontamentoConferencia />}
           {activeTab === 'relatorio_boletim_pro' && <RelatorioBoletimPro />}
           {activeTab === 'relatorio_consumo_agua' && <RelatorioConsumoAgua />}
           {activeTab === 'relatorio_consumo_agua_sku' && <RelatorioConsumoAguaSKU />}
@@ -635,6 +639,7 @@ const App: React.FC = () => {
                   <p className="text-[8px] font-black text-slate-600 uppercase tracking-[0.2em] px-4 mb-2">Relatórios</p>
                   {screenPermissions.has('analise_disponibilidade') && <NavItem id="analise_disponibilidade" icon={Scale} label="Balanço" onClick={() => setIsMobileMenuOpen(false)} />}
                   {screenPermissions.has('relatorio_boletim') && <NavItem id="relatorio_boletim" icon={Calculator} label="Boletim Turno" onClick={() => setIsMobileMenuOpen(false)} />}
+                  {screenPermissions.has('relatorio_apontamento_conferencia') && <NavItem id="relatorio_apontamento_conferencia" icon={ClipboardPenLine} label="Apont. Confer?ncia" onClick={() => setIsMobileMenuOpen(false)} />}
                   {screenPermissions.has('top5_equipamentos') && <NavItem id="top5_equipamentos" icon={Gauge} label="Top 5 Equipamentos" onClick={() => setIsMobileMenuOpen(false)} />}
                   {screenPermissions.has('relatorios_downtime') && <NavItem id="relatorios_downtime" icon={ZapOff} label="Downtime" onClick={() => setIsMobileMenuOpen(false)} />}
                   {screenPermissions.has('relatorios_downtime_horas') && <NavItem id="relatorios_downtime_horas" icon={Clock} label="Downtime (Horas)" onClick={() => setIsMobileMenuOpen(false)} />}
