@@ -180,29 +180,22 @@ const RelatorioApontamentoConferencia: React.FC = () => {
   const isParadaProgramada = (p: Parada) => normTipo(p.tipo).includes('parada programada');
 
   const totais = useMemo(() => {
+    // Mesmo c?lculo do Dashboard: Produzido / Capacidade Produ??o
     const produzido = registros.reduce((acc, r) => acc + (Number(r.quantidade_produzida) || 0), 0);
     const carga = registros.reduce((acc, r) => acc + (Number(r.carga_horaria) || 0), 0);
-    const capacidadeBruta = registros.reduce((acc, r) => acc + (Number(r.capacidade_producao) || 0), 0);
+    const capacidade = registros.reduce((acc, r) => acc + (Number(r.capacidade_producao) || 0), 0);
 
-    let paradasProgramadasMin = 0;
     let totalParadasMin = 0;
     registros.forEach((r) => {
       const ps = r.paradas_detalhadas || [];
       ps.forEach((p) => {
-        const min = parseMinutos(p.duracao) || calcDuracao(p.hora_inicio, p.hora_fim);
-        if (isParadaProgramada(p)) paradasProgramadasMin += min;
-        else totalParadasMin += min;
+        if (isParadaProgramada(p)) return; // n?o conta parada programada no total exibido
+        totalParadasMin += parseMinutos(p.duracao) || calcDuracao(p.hora_inicio, p.hora_fim);
       });
     });
 
-    // Eficiência sem contar paradas programadas (desconta da capacidade proporcionalmente)
-    const cargaMin = carga * 60;
-    const cargaEfetivaMin = Math.max(0, cargaMin - paradasProgramadasMin);
-    const fatorEfetivo = cargaMin > 0 ? (cargaEfetivaMin / cargaMin) : 1;
-    const capacidadeEfetiva = capacidadeBruta * fatorEfetivo;
-    const eficiencia = capacidadeEfetiva > 0 ? (produzido / capacidadeEfetiva) * 100 : 0;
-
-    return { produzido, capacidade: capacidadeEfetiva, eficiencia, carga, registros: registros.length, totalParadasMin };
+    const eficiencia = capacidade > 0 ? (produzido / capacidade) * 100 : 0;
+    return { produzido, capacidade, eficiencia, carga, registros: registros.length, totalParadasMin };
   }, [registros]);
 
   const paradasHoraAHora = useMemo(() => {
@@ -418,11 +411,7 @@ const RelatorioApontamentoConferencia: React.FC = () => {
               ) : (
                 registros.map((r, idx) => {
                   const produzido = Number(r.quantidade_produzida) || 0;
-                  const capacidadeBruta = Number(r.capacidade_producao) || 0;
-                  const cargaMin = (Number(r.carga_horaria) || 0) * 60;
-                  const progMin = (r.paradas_detalhadas || []).filter(isParadaProgramada).reduce((a, p) => a + (parseMinutos(p.duracao) || calcDuracao(p.hora_inicio, p.hora_fim)), 0);
-                  const fator = cargaMin > 0 ? Math.max(0, cargaMin - progMin) / cargaMin : 1;
-                  const capacidade = capacidadeBruta * fator;
+                  const capacidade = Number(r.capacidade_producao) || 0;
                   const eficiencia = capacidade > 0 ? (produzido / capacidade) * 100 : 0;
                   return (
                     <tr key={r.id} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
