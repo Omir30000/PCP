@@ -128,7 +128,7 @@ const RelatorioApontamentoConferencia: React.FC = () => {
 
         // compara pelo n?mero do turno (1 ou 2), independente de acentua??o/s?mbolo
         const rt = norm(r.turno);
-        const matchTurno = rt.startsWith(turnoFiltro) || rt.includes(` ${turnoFiltro} `) || rt === turnoFiltro;
+        const matchTurno = rt.startsWith(turnoFiltro) || rt.endsWith(` ${turnoFiltro}`) || rt.includes(` ${turnoFiltro} `) || rt === turnoFiltro;
 
         return matchLinha && matchTurno;
       });
