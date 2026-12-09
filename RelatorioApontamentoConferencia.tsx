@@ -53,6 +53,8 @@ const formatMinHoras = (totalMin: number): string => {
   return `${h}h${String(mm).padStart(2, '0')}`;
 };
 
+const formatHoras = (horas: number): string => formatMinHoras((Number(horas) || 0) * 60);
+
 const formatDuracao = (p: Parada): string => {
   const min = parseMinutos(p.duracao) || calcDuracao(p.hora_inicio, p.hora_fim);
   if (!min) return '-';
@@ -346,7 +348,7 @@ const RelatorioApontamentoConferencia: React.FC = () => {
           </div>
           <div className="p-4 border-r border-slate-200">
             <p className="text-[9px] font-black uppercase tracking-widest text-slate-500">Carga horária (h)</p>
-            <p className="text-xl font-black text-slate-900 mt-1">{formatarDecimal(totais.carga)}</p>
+            <p className="text-xl font-black text-slate-900 mt-1">{formatHoras(totais.carga)}</p>
           </div>
           <div className="p-4">
             <p className="text-[9px] font-black uppercase tracking-widest text-slate-500">Paradas</p>
@@ -370,7 +372,7 @@ const RelatorioApontamentoConferencia: React.FC = () => {
                 <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest">Linha</th>
                 <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest">Produto</th>
                 <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest">Lote</th>
-                <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest text-right">Carga (h)</th>
+                <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest text-right">Carga</th>
                 <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest text-center">Início</th>
                 <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest text-center">Fim</th>
                 <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest text-right">Produzido</th>
@@ -406,7 +408,7 @@ const RelatorioApontamentoConferencia: React.FC = () => {
                       <td className="px-3 py-2.5 text-[11px] font-bold text-slate-900 whitespace-nowrap border-b border-slate-100 uppercase">{r.nome_linha}</td>
                       <td className="px-3 py-2.5 text-[11px] font-semibold text-slate-700 border-b border-slate-100 uppercase">{r.nome_produto}</td>
                       <td className="px-3 py-2.5 text-[11px] font-mono font-semibold text-slate-600 whitespace-nowrap border-b border-slate-100 uppercase">{r.lote || '-'}</td>
-                      <td className="px-3 py-2.5 text-[11px] font-semibold text-slate-700 text-right whitespace-nowrap border-b border-slate-100">{formatarDecimal(Number(r.carga_horaria) || 0)}</td>
+                      <td className="px-3 py-2.5 text-[11px] font-semibold text-slate-700 text-right whitespace-nowrap border-b border-slate-100">{formatHoras(Number(r.carga_horaria) || 0)}</td>
                       <td className="px-3 py-2.5 text-[11px] font-mono font-semibold text-slate-700 text-center whitespace-nowrap border-b border-slate-100">{getInicioTurno(turnoFiltro)}</td>
                       <td className="px-3 py-2.5 text-[11px] font-mono font-semibold text-slate-700 text-center whitespace-nowrap border-b border-slate-100">{calcFimProducao(getInicioTurno(turnoFiltro), Number(r.carga_horaria) || 0) || '-'}</td>
                       <td className="px-3 py-2.5 text-[11px] font-black text-emerald-700 text-right whitespace-nowrap border-b border-slate-100">{formatarNumero(produzido)}</td>
@@ -428,7 +430,7 @@ const RelatorioApontamentoConferencia: React.FC = () => {
               <tfoot>
                 <tr className="bg-slate-100 border-t-2 border-slate-300">
                   <td colSpan={5} className="px-3 py-3 text-[10px] font-black uppercase tracking-widest text-slate-700">Total geral</td>
-                  <td className="px-3 py-3 text-[11px] font-black text-slate-900 text-right">{formatarDecimal(totais.carga)}</td>
+                  <td className="px-3 py-3 text-[11px] font-black text-slate-900 text-right">{formatHoras(totais.carga)}</td>
                   <td className="px-3 py-3 text-[11px] font-mono font-black text-slate-900 text-center">{getInicioTurno(turnoFiltro) || '-'}</td>
                   <td className="px-3 py-3 text-[11px] font-mono font-black text-slate-900 text-center">{calcFimProducao(getInicioTurno(turnoFiltro), totais.carga) || '-'}</td>
                   <td className="px-3 py-3 text-[11px] font-black text-emerald-700 text-right">{formatarNumero(totais.produzido)}</td>
