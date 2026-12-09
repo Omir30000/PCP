@@ -98,33 +98,44 @@ const RelatorioApontamentoConferencia: React.FC = () => {
     carregarAuxiliares();
   }, []);
 
+  const norm = (v: any) => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+
+  const turnoLabel = (v: string) => (v === '1' ? '1\u00BA Turno' : v === '2' ? '2\u00BA Turno' : v);
+
   const fetchData = async () => {
     if (!data || !linhaFiltro || !turnoFiltro) return;
     setLoading(true);
     setBuscou(true);
     try {
-      const linhaNome = linhasMap[linhaFiltro] || '';
-      let query = supabase
+      // Busca simples por data e filtra linha/turno no cliente (mais confi?vel)
+      const { data: rows, error } = await supabase
         .from('registros_producao')
         .select('*')
         .eq('data_registro', data)
-        .eq('turno', turnoFiltro)
         .order('created_at', { ascending: true });
 
-      // filtra por id ou nome da linha
-      if (linhaNome && linhaNome !== linhaFiltro) {
-        query = query.or(`linha_id.eq.${linhaFiltro},linha_producao.eq.${linhaFiltro},linha_producao.eq.${linhaNome}`);
-      } else {
-        query = query.or(`linha_id.eq.${linhaFiltro},linha_producao.eq.${linhaFiltro}`);
-      }
-
-      const { data: rows, error } = await query;
       if (error) throw error;
 
-      const enriquecidos: RegistroExpandido[] = (rows || []).map((r: RegistroProducao) => {
+      const linhaNome = (linhasMap[linhaFiltro] || '').trim();
+
+      const filtrados = (rows || []).filter((r: RegistroProducao) => {
+        const rid = String(r.linha_id || '').trim();
+        const rnome = String(r.linha_producao || '').trim();
+        const matchLinha =
+          rid === linhaFiltro ||
+          rnome === linhaFiltro ||
+          (linhaNome && (rnome.toLowerCase() === linhaNome.toLowerCase() || rid.toLowerCase() === linhaNome.toLowerCase()));
+
+        // compara pelo n?mero do turno (1 ou 2), independente de acentua??o/s?mbolo
+        const rt = norm(r.turno);
+        const matchTurno = rt.startsWith(turnoFiltro) || rt.includes(` ${turnoFiltro} `) || rt === turnoFiltro;
+
+        return matchLinha && matchTurno;
+      });
+
+      const enriquecidos: RegistroExpandido[] = filtrados.map((r: RegistroProducao) => {
         const [y, m, d] = (r.data_registro || '').split('-');
         const paradas = Array.isArray(r.paradas) ? (r.paradas as Parada[]) : [];
-        // ordena paradas por hora_inicio
         const paradasOrdenadas = [...paradas].sort((a, b) => (a.hora_inicio || '').localeCompare(b.hora_inicio || ''));
         return {
           ...r,
@@ -248,8 +259,8 @@ const RelatorioApontamentoConferencia: React.FC = () => {
             required
           >
             <option value="" className="bg-slate-900">Selecione o turno</option>
-            <option value="1? Turno" className="bg-slate-900">1? Turno</option>
-            <option value="2? Turno" className="bg-slate-900">2? Turno</option>
+            <option value="1" className="bg-slate-900">{'1º Turno'}</option>
+            <option value="2" className="bg-slate-900">{'2º Turno'}</option>
           </select>
         </div>
 
@@ -279,7 +290,7 @@ const RelatorioApontamentoConferencia: React.FC = () => {
               <p className="text-xs font-semibold text-slate-500 mt-2 uppercase tracking-wide">
                 Data: <span className="text-slate-800">{dataLabel()}</span>
                 &nbsp;|&nbsp; Linha: <span className="text-slate-800">{linhasMap[linhaFiltro] || 'N?o selecionada'}</span>
-                &nbsp;|&nbsp; Turno: <span className="text-slate-800">{turnoFiltro || 'N?o selecionado'}</span>
+                &nbsp;|&nbsp; Turno: <span className="text-slate-800">{turnoFiltro ? turnoLabel(turnoFiltro) : 'N?o selecionado'}</span>
               </p>
             </div>
             <div className="text-right">
