@@ -1,31 +1,67 @@
-﻿import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { supabase } from './lib/supabase';
 import { Linha, Produto, RegistroProducao } from './types/database';
 import {
   Calendar,
-  Filter,
+  Clock,
+  Factory,
   Loader2,
   Printer,
   Search,
   ClipboardCheck,
-  Clock,
-  Package,
-  Factory,
+  AlertOctagon,
 } from 'lucide-react';
+
+type Parada = {
+  hora_inicio?: string | null;
+  hora_fim?: string | null;
+  tipo?: string;
+  maquina?: string;
+  maquina_id?: string;
+  motivo?: string;
+  duracao?: string | number;
+};
 
 type RegistroExpandido = RegistroProducao & {
   nome_linha?: string;
   nome_produto?: string;
   data_exibicao?: string;
+  paradas_detalhadas?: Parada[];
+};
+
+const parseMinutos = (val: any): number => {
+  if (val === null || val === undefined) return 0;
+  if (typeof val === 'number' && !Number.isNaN(val)) return val;
+  const m = String(val).match(/\d+/);
+  return m ? parseInt(m[0], 10) : 0;
+};
+
+const calcDuracao = (inicio?: string | null, fim?: string | null): number => {
+  if (!inicio || !fim) return 0;
+  const [h1, m1] = inicio.split(':').map(Number);
+  const [h2, m2] = fim.split(':').map(Number);
+  if ([h1, m1, h2, m2].some((n) => Number.isNaN(n))) return 0;
+  let diff = (h2 * 60 + m2) - (h1 * 60 + m1);
+  if (diff < 0) diff += 24 * 60;
+  return diff;
+};
+
+const formatDuracao = (p: Parada): string => {
+  const min = parseMinutos(p.duracao) || calcDuracao(p.hora_inicio, p.hora_fim);
+  if (!min) return '-';
+  const h = Math.floor(min / 60);
+  const mm = min % 60;
+  if (h > 0) return `${h}h${String(mm).padStart(2, '0')} (${min} min)`;
+  return `${min} min`;
 };
 
 const RelatorioApontamentoConferencia: React.FC = () => {
   const hoje = new Date().toISOString().split('T')[0];
-  const [dataInicio, setDataInicio] = useState(hoje);
-  const [dataFim, setDataFim] = useState(hoje);
+  const [data, setData] = useState(hoje);
   const [linhaFiltro, setLinhaFiltro] = useState('');
   const [turnoFiltro, setTurnoFiltro] = useState('');
   const [loading, setLoading] = useState(false);
+  const [buscou, setBuscou] = useState(false);
   const [registros, setRegistros] = useState<RegistroExpandido[]>([]);
   const [linhas, setLinhas] = useState<Linha[]>([]);
   const [produtosMap, setProdutosMap] = useState<Record<string, string>>({});
@@ -39,7 +75,7 @@ const RelatorioApontamentoConferencia: React.FC = () => {
       ]);
 
       if (linhasRes.data) {
-        setLinhas(linhasRes.data.filter((l) => /^linha\s/i.test(l.nome) || true));
+        setLinhas(linhasRes.data);
         const lMap: Record<string, string> = {};
         linhasRes.data.forEach((l) => {
           lMap[l.id] = l.nome;
@@ -63,34 +99,39 @@ const RelatorioApontamentoConferencia: React.FC = () => {
   }, []);
 
   const fetchData = async () => {
+    if (!data || !linhaFiltro || !turnoFiltro) return;
     setLoading(true);
+    setBuscou(true);
     try {
+      const linhaNome = linhasMap[linhaFiltro] || '';
       let query = supabase
         .from('registros_producao')
         .select('*')
-        .gte('data_registro', dataInicio)
-        .lte('data_registro', dataFim)
-        .order('data_registro', { ascending: true })
-        .order('turno', { ascending: true })
+        .eq('data_registro', data)
+        .eq('turno', turnoFiltro)
         .order('created_at', { ascending: true });
 
-      if (linhaFiltro) {
+      // filtra por id ou nome da linha
+      if (linhaNome && linhaNome !== linhaFiltro) {
+        query = query.or(`linha_id.eq.${linhaFiltro},linha_producao.eq.${linhaFiltro},linha_producao.eq.${linhaNome}`);
+      } else {
         query = query.or(`linha_id.eq.${linhaFiltro},linha_producao.eq.${linhaFiltro}`);
       }
-      if (turnoFiltro) {
-        query = query.eq('turno', turnoFiltro);
-      }
 
-      const { data, error } = await query;
+      const { data: rows, error } = await query;
       if (error) throw error;
 
-      const enriquecidos: RegistroExpandido[] = (data || []).map((r: RegistroProducao) => {
+      const enriquecidos: RegistroExpandido[] = (rows || []).map((r: RegistroProducao) => {
         const [y, m, d] = (r.data_registro || '').split('-');
+        const paradas = Array.isArray(r.paradas) ? (r.paradas as Parada[]) : [];
+        // ordena paradas por hora_inicio
+        const paradasOrdenadas = [...paradas].sort((a, b) => (a.hora_inicio || '').localeCompare(b.hora_inicio || ''));
         return {
           ...r,
           data_exibicao: y && m && d ? `${d}/${m}/${y}` : r.data_registro,
           nome_linha: linhasMap[r.linha_id || ''] || linhasMap[r.linha_producao] || r.linha_producao || '-',
           nome_produto: produtosMap[r.produto_id || ''] || produtosMap[r.produto_volume] || r.produto_volume || '-',
+          paradas_detalhadas: paradasOrdenadas,
         };
       });
 
@@ -103,35 +144,43 @@ const RelatorioApontamentoConferencia: React.FC = () => {
     }
   };
 
-  useEffect(() => {
-    if (Object.keys(linhasMap).length > 0 || Object.keys(produtosMap).length > 0) {
-      fetchData();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [linhasMap, produtosMap]);
-
   const totais = useMemo(() => {
     const produzido = registros.reduce((acc, r) => acc + (Number(r.quantidade_produzida) || 0), 0);
     const capacidade = registros.reduce((acc, r) => acc + (Number(r.capacidade_producao) || 0), 0);
     const eficiencia = capacidade > 0 ? (produzido / capacidade) * 100 : 0;
     const carga = registros.reduce((acc, r) => acc + (Number(r.carga_horaria) || 0), 0);
-    return { produzido, capacidade, eficiencia, carga, registros: registros.length };
+    const totalParadasMin = registros.reduce((acc, r) => {
+      const ps = r.paradas_detalhadas || [];
+      return acc + ps.reduce((a, p) => a + (parseMinutos(p.duracao) || calcDuracao(p.hora_inicio, p.hora_fim)), 0);
+    }, 0);
+    return { produzido, capacidade, eficiencia, carga, registros: registros.length, totalParadasMin };
+  }, [registros]);
+
+  const paradasHoraAHora = useMemo(() => {
+    const itens: Array<Parada & { registro_linha: string; registro_produto: string; registro_turno: string; duracao_min: number }> = [];
+    registros.forEach((r) => {
+      (r.paradas_detalhadas || []).forEach((p) => {
+        itens.push({
+          ...p,
+          registro_linha: r.nome_linha || '-',
+          registro_produto: r.nome_produto || '-',
+          registro_turno: r.turno || '-',
+          duracao_min: parseMinutos(p.duracao) || calcDuracao(p.hora_inicio, p.hora_fim),
+        });
+      });
+    });
+    return itens.sort((a, b) => (a.hora_inicio || '99:99').localeCompare(b.hora_inicio || '99:99'));
   }, [registros]);
 
   const formatarNumero = (v: number) => v.toLocaleString('pt-BR');
   const formatarDecimal = (v: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
-  const periodoLabel = () => {
-    const [y1, m1, d1] = dataInicio.split('-');
-    const [y2, m2, d2] = dataFim.split('-');
-    const ini = d1 ? `${d1}/${m1}/${y1}` : dataInicio;
-    const fim = d2 ? `${d2}/${m2}/${y2}` : dataFim;
-    return ini === fim ? ini : `${ini} a ${fim}`;
+  const dataLabel = () => {
+    const [y, m, d] = data.split('-');
+    return d ? `${d}/${m}/${y}` : data;
   };
 
-  const handlePrint = () => {
-    window.print();
-  };
+  const filtrosOk = !!data && !!linhaFiltro && !!turnoFiltro;
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500 print:space-y-2">
@@ -141,13 +190,13 @@ const RelatorioApontamentoConferencia: React.FC = () => {
             <ClipboardCheck className="w-6 h-6" />
           </div>
           <div>
-            <h2 className="text-xl font-bold uppercase tracking-tight text-white leading-tight">Apontamento Conferência</h2>
-            <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest leading-none mt-1">Conferência de apontamentos por linha, data e turno</p>
+            <h2 className="text-xl font-bold uppercase tracking-tight text-white leading-tight">Apontamento Confer?ncia</h2>
+            <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest leading-none mt-1">Confer?ncia do apontamento e paradas (hora a hora)</p>
           </div>
         </div>
 
         <button
-          onClick={handlePrint}
+          onClick={() => window.print()}
           className="px-6 py-3 bg-slate-800 text-white rounded-xl text-xs font-black uppercase tracking-widest hover:bg-slate-700 transition-all flex items-center gap-2 border border-white/10 shadow-xl"
         >
           <Printer className="w-4 h-4" /> Imprimir
@@ -156,29 +205,18 @@ const RelatorioApontamentoConferencia: React.FC = () => {
 
       <form
         onSubmit={(e) => { e.preventDefault(); fetchData(); }}
-        className="bg-slate-900/50 backdrop-blur-md p-6 rounded-2xl border border-white/10 grid grid-cols-1 md:grid-cols-5 gap-4 items-end shadow-xl print:hidden"
+        className="bg-slate-900/50 backdrop-blur-md p-6 rounded-2xl border border-white/10 grid grid-cols-1 md:grid-cols-4 gap-4 items-end shadow-xl print:hidden"
       >
         <div className="flex flex-col gap-2">
           <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
-            <Calendar className="w-3 h-3 text-emerald-400" /> Data inicial
+            <Calendar className="w-3 h-3 text-emerald-400" /> Data
           </label>
           <input
             type="date"
-            value={dataInicio}
-            onChange={(e) => setDataInicio(e.target.value)}
+            value={data}
+            onChange={(e) => setData(e.target.value)}
             className="w-full bg-white/10 border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:border-emerald-500 outline-none transition-all font-bold"
-          />
-        </div>
-
-        <div className="flex flex-col gap-2">
-          <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
-            <Calendar className="w-3 h-3 text-emerald-400" /> Data final
-          </label>
-          <input
-            type="date"
-            value={dataFim}
-            onChange={(e) => setDataFim(e.target.value)}
-            className="w-full bg-white/10 border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:border-emerald-500 outline-none transition-all font-bold"
+            required
           />
         </div>
 
@@ -190,8 +228,9 @@ const RelatorioApontamentoConferencia: React.FC = () => {
             value={linhaFiltro}
             onChange={(e) => setLinhaFiltro(e.target.value)}
             className="w-full bg-white/10 border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:border-emerald-500 outline-none transition-all uppercase font-bold"
+            required
           >
-            <option value="" className="bg-slate-900">Todas as linhas</option>
+            <option value="" className="bg-slate-900">Selecione a linha</option>
             {linhas.map((l) => (
               <option key={l.id} value={l.id} className="bg-slate-900">{l.nome}</option>
             ))}
@@ -206,16 +245,17 @@ const RelatorioApontamentoConferencia: React.FC = () => {
             value={turnoFiltro}
             onChange={(e) => setTurnoFiltro(e.target.value)}
             className="w-full bg-white/10 border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:border-emerald-500 outline-none transition-all uppercase font-bold"
+            required
           >
-            <option value="" className="bg-slate-900">Todos os turnos</option>
-            <option value="1º Turno" className="bg-slate-900">1º Turno</option>
-            <option value="2º Turno" className="bg-slate-900">2º Turno</option>
+            <option value="" className="bg-slate-900">Selecione o turno</option>
+            <option value="1? Turno" className="bg-slate-900">1? Turno</option>
+            <option value="2? Turno" className="bg-slate-900">2? Turno</option>
           </select>
         </div>
 
         <button
           type="submit"
-          disabled={loading}
+          disabled={loading || !filtrosOk}
           className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black py-3.5 rounded-xl flex items-center justify-center gap-2 transition-all active:scale-95 shadow-lg shadow-emerald-500/20 disabled:opacity-50"
         >
           {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Search className="w-5 h-5" />}
@@ -223,17 +263,23 @@ const RelatorioApontamentoConferencia: React.FC = () => {
         </button>
       </form>
 
-      {/* Área imprimível */}
+      {!filtrosOk && !buscou && (
+        <div className="bg-slate-900/40 border border-white/10 rounded-2xl p-6 text-center text-slate-400 text-sm font-semibold print:hidden">
+          Selecione a <span className="text-white">data</span>, a <span className="text-white">linha</span> e o <span className="text-white">turno</span> para exibir o apontamento.
+        </div>
+      )}
+
+      {/* ?rea imprim?vel */}
       <div className="bg-white text-slate-900 rounded-2xl shadow-2xl overflow-hidden print:shadow-none print:rounded-none">
         <div className="p-6 border-b-2 border-slate-200">
           <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
             <div>
-              <p className="text-[10px] font-black uppercase tracking-[0.25em] text-emerald-700">Nexus PCP • Relatórios de Produção</p>
-              <h1 className="text-2xl font-black uppercase tracking-tight text-slate-900 mt-1">Apontamento Conferência</h1>
+              <p className="text-[10px] font-black uppercase tracking-[0.25em] text-emerald-700">Nexus PCP ? Relat?rios de Produ??o</p>
+              <h1 className="text-2xl font-black uppercase tracking-tight text-slate-900 mt-1">Apontamento Confer?ncia</h1>
               <p className="text-xs font-semibold text-slate-500 mt-2 uppercase tracking-wide">
-                Período: <span className="text-slate-800">{periodoLabel()}</span>
-                {linhaFiltro ? <> &nbsp;|&nbsp; Linha: <span className="text-slate-800">{linhasMap[linhaFiltro] || 'Selecionada'}</span></> : <> &nbsp;|&nbsp; Linha: <span className="text-slate-800">Todas</span></>}
-                {turnoFiltro ? <> &nbsp;|&nbsp; Turno: <span className="text-slate-800">{turnoFiltro}</span></> : <> &nbsp;|&nbsp; Turno: <span className="text-slate-800">Todos</span></>}
+                Data: <span className="text-slate-800">{dataLabel()}</span>
+                &nbsp;|&nbsp; Linha: <span className="text-slate-800">{linhasMap[linhaFiltro] || 'N?o selecionada'}</span>
+                &nbsp;|&nbsp; Turno: <span className="text-slate-800">{turnoFiltro || 'N?o selecionado'}</span>
               </p>
             </div>
             <div className="text-right">
@@ -243,7 +289,7 @@ const RelatorioApontamentoConferencia: React.FC = () => {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-0 border-b border-slate-200 bg-slate-50">
+        <div className="grid grid-cols-2 md:grid-cols-6 gap-0 border-b border-slate-200 bg-slate-50">
           <div className="p-4 border-r border-slate-200">
             <p className="text-[9px] font-black uppercase tracking-widest text-slate-500">Registros</p>
             <p className="text-xl font-black text-slate-900 mt-1">{totais.registros}</p>
@@ -257,15 +303,25 @@ const RelatorioApontamentoConferencia: React.FC = () => {
             <p className="text-xl font-black text-slate-900 mt-1">{formatarNumero(totais.capacidade)}</p>
           </div>
           <div className="p-4 border-r border-slate-200">
-            <p className="text-[9px] font-black uppercase tracking-widest text-slate-500">Eficiência</p>
+            <p className="text-[9px] font-black uppercase tracking-widest text-slate-500">Efici?ncia</p>
             <p className={`text-xl font-black mt-1 ${totais.eficiencia >= 90 ? 'text-emerald-700' : totais.eficiencia >= 70 ? 'text-amber-600' : 'text-red-600'}`}>
               {formatarDecimal(totais.eficiencia)}%
             </p>
           </div>
-          <div className="p-4">
-            <p className="text-[9px] font-black uppercase tracking-widest text-slate-500">Carga horária (h)</p>
+          <div className="p-4 border-r border-slate-200">
+            <p className="text-[9px] font-black uppercase tracking-widest text-slate-500">Carga hor?ria (h)</p>
             <p className="text-xl font-black text-slate-900 mt-1">{formatarDecimal(totais.carga)}</p>
           </div>
+          <div className="p-4">
+            <p className="text-[9px] font-black uppercase tracking-widest text-slate-500">Paradas (min)</p>
+            <p className="text-xl font-black text-amber-600 mt-1">{formatarNumero(totais.totalParadasMin)}</p>
+          </div>
+        </div>
+
+        <div className="px-6 py-3 bg-slate-100 border-b border-slate-200">
+          <h3 className="text-[11px] font-black uppercase tracking-widest text-slate-700 flex items-center gap-2">
+            <ClipboardCheck className="w-4 h-4 text-emerald-700" /> Apontamento do turno
+          </h3>
         </div>
 
         <div className="overflow-x-auto">
@@ -280,8 +336,8 @@ const RelatorioApontamentoConferencia: React.FC = () => {
                 <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest text-right">Carga (h)</th>
                 <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest text-right">Produzido</th>
                 <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest text-right">Capacidade</th>
-                <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest text-right">Eficiência</th>
-                <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest">Observações</th>
+                <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest text-right">Efici?ncia</th>
+                <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest">Observa??es</th>
               </tr>
             </thead>
             <tbody>
@@ -296,7 +352,7 @@ const RelatorioApontamentoConferencia: React.FC = () => {
               ) : registros.length === 0 ? (
                 <tr>
                   <td colSpan={10} className="px-4 py-12 text-center text-slate-500 font-bold uppercase tracking-widest text-xs">
-                    Nenhum apontamento encontrado para os filtros selecionados.
+                    {buscou ? 'Nenhum apontamento encontrado para os filtros selecionados.' : 'Selecione os filtros e clique em Filtrar.'}
                   </td>
                 </tr>
               ) : (
@@ -346,8 +402,66 @@ const RelatorioApontamentoConferencia: React.FC = () => {
           </table>
         </div>
 
+        <div className="px-6 py-3 bg-amber-50 border-y border-amber-200">
+          <h3 className="text-[11px] font-black uppercase tracking-widest text-amber-800 flex items-center gap-2">
+            <AlertOctagon className="w-4 h-4 text-amber-600" /> Paradas / Downtime (hora a hora)
+          </h3>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse min-w-[980px]">
+            <thead>
+              <tr className="bg-slate-800 text-white">
+                <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest">In?cio</th>
+                <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest">Fim</th>
+                <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest">Dura??o</th>
+                <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest">Tipo</th>
+                <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest">M?quina</th>
+                <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest">Motivo</th>
+                <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest">Produto</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr>
+                  <td colSpan={7} className="px-4 py-10 text-center text-slate-500 font-bold uppercase tracking-widest text-xs">
+                    Carregando paradas...
+                  </td>
+                </tr>
+              ) : paradasHoraAHora.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="px-4 py-10 text-center text-slate-500 font-bold uppercase tracking-widest text-xs">
+                    {buscou ? 'Nenhuma parada registrada para este apontamento.' : 'Selecione os filtros para visualizar as paradas.'}
+                  </td>
+                </tr>
+              ) : (
+                paradasHoraAHora.map((p, idx) => (
+                  <tr key={`${p.hora_inicio}-${p.hora_fim}-${idx}`} className={idx % 2 === 0 ? 'bg-white' : 'bg-amber-50/40'}>
+                    <td className="px-3 py-2.5 text-[11px] font-mono font-bold text-amber-700 whitespace-nowrap border-b border-slate-100">{p.hora_inicio || '--:--'}</td>
+                    <td className="px-3 py-2.5 text-[11px] font-mono font-bold text-amber-700 whitespace-nowrap border-b border-slate-100">{p.hora_fim || '--:--'}</td>
+                    <td className="px-3 py-2.5 text-[11px] font-semibold text-slate-700 whitespace-nowrap border-b border-slate-100">{formatDuracao(p)}</td>
+                    <td className="px-3 py-2.5 text-[10px] font-bold text-slate-700 uppercase border-b border-slate-100">{p.tipo || '-'}</td>
+                    <td className="px-3 py-2.5 text-[10px] font-bold text-slate-700 uppercase border-b border-slate-100">{p.maquina || p.maquina_id || 'GERAL'}</td>
+                    <td className="px-3 py-2.5 text-[10px] text-slate-700 uppercase border-b border-slate-100">{p.motivo || '-'}</td>
+                    <td className="px-3 py-2.5 text-[10px] text-slate-600 uppercase border-b border-slate-100">{p.registro_produto}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+            {paradasHoraAHora.length > 0 && (
+              <tfoot>
+                <tr className="bg-amber-50 border-t-2 border-amber-200">
+                  <td colSpan={2} className="px-3 py-3 text-[10px] font-black uppercase tracking-widest text-amber-800">Total de paradas</td>
+                  <td className="px-3 py-3 text-[11px] font-black text-amber-800">{formatarNumero(totais.totalParadasMin)} min</td>
+                  <td colSpan={4} className="px-3 py-3 text-[10px] font-semibold text-amber-700">{paradasHoraAHora.length} registro(s) de parada</td>
+                </tr>
+              </tfoot>
+            )}
+          </table>
+        </div>
+
         <div className="p-4 border-t border-slate-200 flex items-center justify-between gap-4 text-[9px] font-bold uppercase tracking-widest text-slate-500">
-          <span>Documento para conferência operacional</span>
+          <span>Documento para confer?ncia operacional</span>
           <span>Assinatura: ________________________________________</span>
         </div>
       </div>
