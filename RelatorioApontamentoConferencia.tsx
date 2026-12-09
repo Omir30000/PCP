@@ -46,6 +46,13 @@ const calcDuracao = (inicio?: string | null, fim?: string | null): number => {
   return diff;
 };
 
+const formatMinHoras = (totalMin: number): string => {
+  const min = Math.max(0, Math.round(totalMin || 0));
+  const h = Math.floor(min / 60);
+  const mm = min % 60;
+  return `${h}h${String(mm).padStart(2, '0')}`;
+};
+
 const formatDuracao = (p: Parada): string => {
   const min = parseMinutos(p.duracao) || calcDuracao(p.hora_inicio, p.hora_fim);
   if (!min) return '-';
@@ -342,8 +349,9 @@ const RelatorioApontamentoConferencia: React.FC = () => {
             <p className="text-xl font-black text-slate-900 mt-1">{formatarDecimal(totais.carga)}</p>
           </div>
           <div className="p-4">
-            <p className="text-[9px] font-black uppercase tracking-widest text-slate-500">Paradas (min)</p>
-            <p className="text-xl font-black text-amber-600 mt-1">{formatarNumero(totais.totalParadasMin)}</p>
+            <p className="text-[9px] font-black uppercase tracking-widest text-slate-500">Paradas</p>
+            <p className="text-xl font-black text-amber-600 mt-1">{formatarNumero(totais.totalParadasMin)} min</p>
+            <p className="text-[10px] font-bold text-amber-700/80 mt-0.5">{formatMinHoras(totais.totalParadasMin)}</p>
           </div>
         </div>
 
@@ -487,7 +495,7 @@ const RelatorioApontamentoConferencia: React.FC = () => {
               <tfoot>
                 <tr className="bg-amber-50 border-t-2 border-amber-200">
                   <td colSpan={2} className="px-3 py-3 text-[10px] font-black uppercase tracking-widest text-amber-800">Total de paradas</td>
-                  <td className="px-3 py-3 text-[11px] font-black text-amber-800">{formatarNumero(totais.totalParadasMin)} min</td>
+                  <td className="px-3 py-3 text-[11px] font-black text-amber-800">{formatarNumero(totais.totalParadasMin)} min ({formatMinHoras(totais.totalParadasMin)})</td>
                   <td colSpan={4} className="px-3 py-3 text-[10px] font-semibold text-amber-700">{paradasHoraAHora.length} registro(s) de parada</td>
                 </tr>
               </tfoot>
