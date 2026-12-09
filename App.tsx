@@ -112,7 +112,7 @@ type Tab =
 const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<Tab>('dashboard');
   const [isSidebarExpanded, setIsSidebarExpanded] = useState(false);
-  const [isReportsOpen, setIsReportsOpen] = useState(false);
+  const [isReportsOpen, setIsReportsOpen] = useState(true);
   const [isAIReportsOpen, setIsAIReportsOpen] = useState(false);
   const [isKnowledgeOpen, setIsKnowledgeOpen] = useState(true);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -194,7 +194,12 @@ const App: React.FC = () => {
         .eq('papel', role);
 
       if (data && data.length > 0) {
-        setScreenPermissions(new Set(data.map(d => d.tela)));
+        const dbSet = new Set(data.map((d: any) => d.tela));
+        // Garante visibilidade de novas telas para perfis que j? t?m acesso a relat?rios
+        if ((dbSet.has('relatorio_boletim') || dbSet.has('relatorios')) && !dbSet.has('relatorio_apontamento_conferencia')) {
+          dbSet.add('relatorio_apontamento_conferencia');
+        }
+        setScreenPermissions(dbSet);
         return;
       }
     } catch {

@@ -25,11 +25,11 @@ import {
 const DEFAULT_PERMISSOES: Record<string, string[]> = {
   admin: ['dashboard', 'dashboard_vendas', 'kanban', 'vendas', 'calendario_vendas', 'registro', 'agenda',
     'relatorio_registros', 'produtos', 'analise_disponibilidade', 'relatorios',
-    'relatorio_boletim', 'top5_equipamentos', 'relatorios_downtime', 'relatorios_downtime_horas',
+    'relatorio_boletim', 'relatorio_apontamento_conferencia', 'top5_equipamentos', 'relatorios_downtime', 'relatorios_downtime_horas',
     'relatorio_downtime_tecnico', 'relatorio_downtime_maquina', 'analise_gargalos', 'relatorio_boletim_pro',
     'relatorio_boletim_ai', 'analitica_downtime_ai', 'perfil', 'usuarios', 'base_conhecimento'],
   lider: ['dashboard', 'registro', 'agenda', 'relatorio_registros', 'analise_disponibilidade',
-    'relatorios', 'relatorio_boletim', 'top5_equipamentos', 'relatorios_downtime',
+    'relatorios', 'relatorio_boletim', 'relatorio_apontamento_conferencia', 'top5_equipamentos', 'relatorios_downtime',
     'relatorios_downtime_horas', 'relatorio_downtime_tecnico', 'relatorio_downtime_maquina', 'analise_gargalos',
     'relatorio_boletim_pro', 'relatorio_boletim_ai', 'analitica_downtime_ai', 'perfil', 'base_conhecimento'],
   mecanico: ['dashboard', 'registro', 'agenda', 'relatorio_registros', 'perfil', 'base_conhecimento'],
