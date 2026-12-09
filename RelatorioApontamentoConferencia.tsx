@@ -100,7 +100,19 @@ const RelatorioApontamentoConferencia: React.FC = () => {
 
   const norm = (v: any) => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 
-  const turnoLabel = (v: string) => (v === '1' ? '1\u00BA Turno' : v === '2' ? '2\u00BA Turno' : v);
+  const turnoLabel = (v: string) => (v === '1' ? '1? Turno' : v === '2' ? '2? Turno' : v);
+
+  const getInicioTurno = (t: string) => (t === '1' ? '06:00' : t === '2' ? '15:30' : '');
+  const calcFimProducao = (inicio: string, cargaHoras: number) => {
+    if (!inicio) return '';
+    const [h, m] = inicio.split(':').map(Number);
+    if (Number.isNaN(h) || Number.isNaN(m)) return '';
+    const totalMin = h * 60 + m + Math.round((Number(cargaHoras) || 0) * 60);
+    const normMin = ((totalMin % (24 * 60)) + (24 * 60)) % (24 * 60);
+    const hh = Math.floor(normMin / 60);
+    const mm = normMin % 60;
+    return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+  };
 
   const fetchData = async () => {
     if (!data || !linhaFiltro || !turnoFiltro) return;
@@ -291,6 +303,12 @@ const RelatorioApontamentoConferencia: React.FC = () => {
                 Data: <span className="text-slate-800">{dataLabel()}</span>
                 &nbsp;|&nbsp; Linha: <span className="text-slate-800">{linhasMap[linhaFiltro] || 'N?o selecionada'}</span>
                 &nbsp;|&nbsp; Turno: <span className="text-slate-800">{turnoFiltro ? turnoLabel(turnoFiltro) : 'N?o selecionado'}</span>
+                {turnoFiltro && (
+                  <>
+                    &nbsp;|&nbsp; In?cio: <span className="text-slate-800">{getInicioTurno(turnoFiltro)}</span>
+                    &nbsp;|&nbsp; Fim previsto: <span className="text-slate-800">{calcFimProducao(getInicioTurno(turnoFiltro), totais.carga) || '-'}</span>
+                  </>
+                )}
               </p>
             </div>
             <div className="text-right">
@@ -345,6 +363,8 @@ const RelatorioApontamentoConferencia: React.FC = () => {
                 <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest">Produto</th>
                 <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest">Lote</th>
                 <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest text-right">Carga (h)</th>
+                <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest text-center">In?cio</th>
+                <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest text-center">Fim</th>
                 <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest text-right">Produzido</th>
                 <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest text-right">Capacidade</th>
                 <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest text-right">Efici?ncia</th>
@@ -354,7 +374,7 @@ const RelatorioApontamentoConferencia: React.FC = () => {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={10} className="px-4 py-12 text-center text-slate-500 font-bold uppercase tracking-widest text-xs">
+                  <td colSpan={12} className="px-4 py-12 text-center text-slate-500 font-bold uppercase tracking-widest text-xs">
                     <div className="flex items-center justify-center gap-3">
                       <Loader2 className="w-5 h-5 animate-spin text-emerald-600" /> Carregando apontamentos...
                     </div>
@@ -362,7 +382,7 @@ const RelatorioApontamentoConferencia: React.FC = () => {
                 </tr>
               ) : registros.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="px-4 py-12 text-center text-slate-500 font-bold uppercase tracking-widest text-xs">
+                  <td colSpan={12} className="px-4 py-12 text-center text-slate-500 font-bold uppercase tracking-widest text-xs">
                     {buscou ? 'Nenhum apontamento encontrado para os filtros selecionados.' : 'Selecione os filtros e clique em Filtrar.'}
                   </td>
                 </tr>
@@ -379,6 +399,8 @@ const RelatorioApontamentoConferencia: React.FC = () => {
                       <td className="px-3 py-2.5 text-[11px] font-semibold text-slate-700 border-b border-slate-100 uppercase">{r.nome_produto}</td>
                       <td className="px-3 py-2.5 text-[11px] font-mono font-semibold text-slate-600 whitespace-nowrap border-b border-slate-100 uppercase">{r.lote || '-'}</td>
                       <td className="px-3 py-2.5 text-[11px] font-semibold text-slate-700 text-right whitespace-nowrap border-b border-slate-100">{formatarDecimal(Number(r.carga_horaria) || 0)}</td>
+                      <td className="px-3 py-2.5 text-[11px] font-mono font-semibold text-slate-700 text-center whitespace-nowrap border-b border-slate-100">{getInicioTurno(turnoFiltro)}</td>
+                      <td className="px-3 py-2.5 text-[11px] font-mono font-semibold text-slate-700 text-center whitespace-nowrap border-b border-slate-100">{calcFimProducao(getInicioTurno(turnoFiltro), Number(r.carga_horaria) || 0) || '-'}</td>
                       <td className="px-3 py-2.5 text-[11px] font-black text-emerald-700 text-right whitespace-nowrap border-b border-slate-100">{formatarNumero(produzido)}</td>
                       <td className="px-3 py-2.5 text-[11px] font-semibold text-slate-700 text-right whitespace-nowrap border-b border-slate-100">{formatarNumero(capacidade)}</td>
                       <td className="px-3 py-2.5 text-[11px] font-bold text-right whitespace-nowrap border-b border-slate-100">
@@ -399,6 +421,8 @@ const RelatorioApontamentoConferencia: React.FC = () => {
                 <tr className="bg-slate-100 border-t-2 border-slate-300">
                   <td colSpan={5} className="px-3 py-3 text-[10px] font-black uppercase tracking-widest text-slate-700">Total geral</td>
                   <td className="px-3 py-3 text-[11px] font-black text-slate-900 text-right">{formatarDecimal(totais.carga)}</td>
+                  <td className="px-3 py-3 text-[11px] font-mono font-black text-slate-900 text-center">{getInicioTurno(turnoFiltro) || '-'}</td>
+                  <td className="px-3 py-3 text-[11px] font-mono font-black text-slate-900 text-center">{calcFimProducao(getInicioTurno(turnoFiltro), totais.carga) || '-'}</td>
                   <td className="px-3 py-3 text-[11px] font-black text-emerald-700 text-right">{formatarNumero(totais.produzido)}</td>
                   <td className="px-3 py-3 text-[11px] font-black text-slate-900 text-right">{formatarNumero(totais.capacidade)}</td>
                   <td className="px-3 py-3 text-[11px] font-black text-right">
