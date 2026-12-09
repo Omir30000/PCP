@@ -100,7 +100,7 @@ const RelatorioApontamentoConferencia: React.FC = () => {
 
   const norm = (v: any) => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 
-  const turnoLabel = (v: string) => (v === '1' ? '1? Turno' : v === '2' ? '2? Turno' : v);
+  const turnoLabel = (v: string) => (v === '1' ? '1º Turno' : v === '2' ? '2º Turno' : v);
 
   const getInicioTurno = (t: string) => (t === '1' ? '06:00' : t === '2' ? '15:30' : '');
   const calcFimProducao = (inicio: string, cargaHoras: number) => {
@@ -119,7 +119,7 @@ const RelatorioApontamentoConferencia: React.FC = () => {
     setLoading(true);
     setBuscou(true);
     try {
-      // Busca simples por data e filtra linha/turno no cliente (mais confi?vel)
+      // Busca simples por data e filtra linha/turno no cliente (mais confiável)
       const { data: rows, error } = await supabase
         .from('registros_producao')
         .select('*')
@@ -138,7 +138,7 @@ const RelatorioApontamentoConferencia: React.FC = () => {
           rnome === linhaFiltro ||
           (linhaNome && (rnome.toLowerCase() === linhaNome.toLowerCase() || rid.toLowerCase() === linhaNome.toLowerCase()));
 
-        // compara pelo n?mero do turno (1 ou 2), independente de acentua??o/s?mbolo
+        // compara pelo número do turno (1 ou 2), independente de acentuação/símbolo
         const rt = norm(r.turno);
         const matchTurno = rt.startsWith(turnoFiltro) || rt.endsWith(` ${turnoFiltro}`) || rt.includes(` ${turnoFiltro} `) || rt === turnoFiltro;
 
@@ -213,8 +213,8 @@ const RelatorioApontamentoConferencia: React.FC = () => {
             <ClipboardCheck className="w-6 h-6" />
           </div>
           <div>
-            <h2 className="text-xl font-bold uppercase tracking-tight text-white leading-tight">Apontamento Confer?ncia</h2>
-            <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest leading-none mt-1">Confer?ncia do apontamento e paradas (hora a hora)</p>
+            <h2 className="text-xl font-bold uppercase tracking-tight text-white leading-tight">Apontamento Conferência</h2>
+            <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest leading-none mt-1">Conferência do apontamento e paradas (hora a hora)</p>
           </div>
         </div>
 
@@ -292,20 +292,20 @@ const RelatorioApontamentoConferencia: React.FC = () => {
         </div>
       )}
 
-      {/* ?rea imprim?vel */}
+      {/* Área imprimível */}
       <div className="bg-white text-slate-900 rounded-2xl shadow-2xl overflow-hidden print:shadow-none print:rounded-none">
         <div className="p-6 border-b-2 border-slate-200">
           <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
             <div>
-              <p className="text-[10px] font-black uppercase tracking-[0.25em] text-emerald-700">Nexus PCP ? Relat?rios de Produ??o</p>
-              <h1 className="text-2xl font-black uppercase tracking-tight text-slate-900 mt-1">Apontamento Confer?ncia</h1>
+              <p className="text-[10px] font-black uppercase tracking-[0.25em] text-emerald-700">Nexus PCP • Relatórios de Produção</p>
+              <h1 className="text-2xl font-black uppercase tracking-tight text-slate-900 mt-1">Apontamento Conferência</h1>
               <p className="text-xs font-semibold text-slate-500 mt-2 uppercase tracking-wide">
                 Data: <span className="text-slate-800">{dataLabel()}</span>
-                &nbsp;|&nbsp; Linha: <span className="text-slate-800">{linhasMap[linhaFiltro] || 'N?o selecionada'}</span>
-                &nbsp;|&nbsp; Turno: <span className="text-slate-800">{turnoFiltro ? turnoLabel(turnoFiltro) : 'N?o selecionado'}</span>
+                &nbsp;|&nbsp; Linha: <span className="text-slate-800">{linhasMap[linhaFiltro] || 'Não selecionada'}</span>
+                &nbsp;|&nbsp; Turno: <span className="text-slate-800">{turnoFiltro ? turnoLabel(turnoFiltro) : 'Não selecionado'}</span>
                 {turnoFiltro && (
                   <>
-                    &nbsp;|&nbsp; In?cio: <span className="text-slate-800">{getInicioTurno(turnoFiltro)}</span>
+                    &nbsp;|&nbsp; Início: <span className="text-slate-800">{getInicioTurno(turnoFiltro)}</span>
                     &nbsp;|&nbsp; Fim previsto: <span className="text-slate-800">{calcFimProducao(getInicioTurno(turnoFiltro), totais.carga) || '-'}</span>
                   </>
                 )}
@@ -332,13 +332,13 @@ const RelatorioApontamentoConferencia: React.FC = () => {
             <p className="text-xl font-black text-slate-900 mt-1">{formatarNumero(totais.capacidade)}</p>
           </div>
           <div className="p-4 border-r border-slate-200">
-            <p className="text-[9px] font-black uppercase tracking-widest text-slate-500">Efici?ncia</p>
+            <p className="text-[9px] font-black uppercase tracking-widest text-slate-500">Eficiência</p>
             <p className={`text-xl font-black mt-1 ${totais.eficiencia >= 90 ? 'text-emerald-700' : totais.eficiencia >= 70 ? 'text-amber-600' : 'text-red-600'}`}>
               {formatarDecimal(totais.eficiencia)}%
             </p>
           </div>
           <div className="p-4 border-r border-slate-200">
-            <p className="text-[9px] font-black uppercase tracking-widest text-slate-500">Carga hor?ria (h)</p>
+            <p className="text-[9px] font-black uppercase tracking-widest text-slate-500">Carga horária (h)</p>
             <p className="text-xl font-black text-slate-900 mt-1">{formatarDecimal(totais.carga)}</p>
           </div>
           <div className="p-4">
@@ -363,12 +363,12 @@ const RelatorioApontamentoConferencia: React.FC = () => {
                 <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest">Produto</th>
                 <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest">Lote</th>
                 <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest text-right">Carga (h)</th>
-                <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest text-center">In?cio</th>
+                <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest text-center">Início</th>
                 <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest text-center">Fim</th>
                 <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest text-right">Produzido</th>
                 <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest text-right">Capacidade</th>
-                <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest text-right">Efici?ncia</th>
-                <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest">Observa??es</th>
+                <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest text-right">Eficiência</th>
+                <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest">Observações</th>
               </tr>
             </thead>
             <tbody>
@@ -447,11 +447,11 @@ const RelatorioApontamentoConferencia: React.FC = () => {
           <table className="w-full text-left border-collapse min-w-[980px]">
             <thead>
               <tr className="bg-slate-800 text-white">
-                <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest">In?cio</th>
+                <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest">Início</th>
                 <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest">Fim</th>
-                <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest">Dura??o</th>
+                <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest">Duração</th>
                 <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest">Tipo</th>
-                <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest">M?quina</th>
+                <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest">Máquina</th>
                 <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest">Motivo</th>
                 <th className="px-3 py-3 text-[9px] font-black uppercase tracking-widest">Produto</th>
               </tr>
@@ -496,7 +496,7 @@ const RelatorioApontamentoConferencia: React.FC = () => {
         </div>
 
         <div className="p-4 border-t border-slate-200 flex items-center justify-between gap-4 text-[9px] font-bold uppercase tracking-widest text-slate-500">
-          <span>Documento para confer?ncia operacional</span>
+          <span>Documento para conferência operacional</span>
           <span>Assinatura: ________________________________________</span>
         </div>
       </div>
