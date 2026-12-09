@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+﻿import React, { useEffect, useMemo, useState } from 'react';
 import { supabase } from './lib/supabase';
 import { Linha, Produto, RegistroProducao } from './types/database';
 import {
@@ -176,22 +176,41 @@ const RelatorioApontamentoConferencia: React.FC = () => {
     }
   };
 
+  const normTipo = (v: any) => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+  const isParadaProgramada = (p: Parada) => normTipo(p.tipo).includes('parada programada');
+
   const totais = useMemo(() => {
     const produzido = registros.reduce((acc, r) => acc + (Number(r.quantidade_produzida) || 0), 0);
-    const capacidade = registros.reduce((acc, r) => acc + (Number(r.capacidade_producao) || 0), 0);
-    const eficiencia = capacidade > 0 ? (produzido / capacidade) * 100 : 0;
     const carga = registros.reduce((acc, r) => acc + (Number(r.carga_horaria) || 0), 0);
-    const totalParadasMin = registros.reduce((acc, r) => {
+    const capacidadeBruta = registros.reduce((acc, r) => acc + (Number(r.capacidade_producao) || 0), 0);
+
+    let paradasProgramadasMin = 0;
+    let totalParadasMin = 0;
+    registros.forEach((r) => {
       const ps = r.paradas_detalhadas || [];
-      return acc + ps.reduce((a, p) => a + (parseMinutos(p.duracao) || calcDuracao(p.hora_inicio, p.hora_fim)), 0);
-    }, 0);
-    return { produzido, capacidade, eficiencia, carga, registros: registros.length, totalParadasMin };
+      ps.forEach((p) => {
+        const min = parseMinutos(p.duracao) || calcDuracao(p.hora_inicio, p.hora_fim);
+        if (isParadaProgramada(p)) paradasProgramadasMin += min;
+        else totalParadasMin += min;
+      });
+    });
+
+    // Eficiência sem contar paradas programadas (desconta da capacidade proporcionalmente)
+    const cargaMin = carga * 60;
+    const cargaEfetivaMin = Math.max(0, cargaMin - paradasProgramadasMin);
+    const fatorEfetivo = cargaMin > 0 ? (cargaEfetivaMin / cargaMin) : 1;
+    const capacidadeEfetiva = capacidadeBruta * fatorEfetivo;
+    const eficiencia = capacidadeEfetiva > 0 ? (produzido / capacidadeEfetiva) * 100 : 0;
+
+    return { produzido, capacidade: capacidadeEfetiva, eficiencia, carga, registros: registros.length, totalParadasMin };
   }, [registros]);
 
   const paradasHoraAHora = useMemo(() => {
     const itens: Array<Parada & { registro_linha: string; registro_produto: string; registro_turno: string; duracao_min: number }> = [];
     registros.forEach((r) => {
       (r.paradas_detalhadas || []).forEach((p) => {
+        // Não exibe paradas programadas
+        if (isParadaProgramada(p)) return;
         itens.push({
           ...p,
           registro_linha: r.nome_linha || '-',
@@ -399,7 +418,11 @@ const RelatorioApontamentoConferencia: React.FC = () => {
               ) : (
                 registros.map((r, idx) => {
                   const produzido = Number(r.quantidade_produzida) || 0;
-                  const capacidade = Number(r.capacidade_producao) || 0;
+                  const capacidadeBruta = Number(r.capacidade_producao) || 0;
+                  const cargaMin = (Number(r.carga_horaria) || 0) * 60;
+                  const progMin = (r.paradas_detalhadas || []).filter(isParadaProgramada).reduce((a, p) => a + (parseMinutos(p.duracao) || calcDuracao(p.hora_inicio, p.hora_fim)), 0);
+                  const fator = cargaMin > 0 ? Math.max(0, cargaMin - progMin) / cargaMin : 1;
+                  const capacidade = capacidadeBruta * fator;
                   const eficiencia = capacidade > 0 ? (produzido / capacidade) * 100 : 0;
                   return (
                     <tr key={r.id} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
@@ -412,7 +435,7 @@ const RelatorioApontamentoConferencia: React.FC = () => {
                       <td className="px-3 py-2.5 text-[11px] font-mono font-semibold text-slate-700 text-center whitespace-nowrap border-b border-slate-100">{getInicioTurno(turnoFiltro)}</td>
                       <td className="px-3 py-2.5 text-[11px] font-mono font-semibold text-slate-700 text-center whitespace-nowrap border-b border-slate-100">{calcFimProducao(getInicioTurno(turnoFiltro), Number(r.carga_horaria) || 0) || '-'}</td>
                       <td className="px-3 py-2.5 text-[11px] font-black text-emerald-700 text-right whitespace-nowrap border-b border-slate-100">{formatarNumero(produzido)}</td>
-                      <td className="px-3 py-2.5 text-[11px] font-semibold text-slate-700 text-right whitespace-nowrap border-b border-slate-100">{formatarNumero(capacidade)}</td>
+                      <td className="px-3 py-2.5 text-[11px] font-semibold text-slate-700 text-right whitespace-nowrap border-b border-slate-100">{formatarNumero(Math.round(capacidade))}</td>
                       <td className="px-3 py-2.5 text-[11px] font-bold text-right whitespace-nowrap border-b border-slate-100">
                         <span className={eficiencia >= 90 ? 'text-emerald-700' : eficiencia >= 70 ? 'text-amber-600' : 'text-red-600'}>
                           {formatarDecimal(eficiencia)}%
@@ -525,3 +548,7 @@ const RelatorioApontamentoConferencia: React.FC = () => {
 };
 
 export default RelatorioApontamentoConferencia;
+
+
+
+
