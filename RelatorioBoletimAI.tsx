@@ -458,10 +458,20 @@ const RelatorioBoletimAI: React.FC = () => {
         return `${turno.emoji} Turno ${turno.rotulo}\n${linhasEq}`;
       }).join('\n\n');
 
+      const formatarNomeImpacto = (oc: { equipamento: string; tipos: string[]; motivos?: string[] }) => {
+        const eq = String(oc.equipamento || '').trim();
+        const tipoTxt = oc.tipos && oc.tipos.length ? oc.tipos.join(', ') : '';
+        if (eq.toUpperCase() === 'GERAL') {
+          return tipoTxt ? `Parada geral (${tipoTxt})` : 'Parada geral';
+        }
+        const nomeEq = eq.charAt(0) + eq.slice(1).toLowerCase();
+        return tipoTxt ? `${nomeEq} (${tipoTxt})` : nomeEq;
+      };
+
       const todasOc = linha.turnos.flatMap(t => t.ocorrencias);
       const maior = [...todasOc].sort((a, b) => b.totalMin - a.totalMin)[0];
       const impacto = maior && maior.totalMin > 0
-        ? `${maior.equipamento.charAt(0) + maior.equipamento.slice(1).toLowerCase()} concentrou ${maior.totalMin} minutos de parada, reduzindo a aderência para ${linha.aderencia}% (${formatarNumero(linha.metaUnidades - linha.realUnidades)} unidades abaixo da meta).`
+        ? `${formatarNomeImpacto(maior)} concentrou ${maior.totalMin} minutos de parada, reduzindo a aderência para ${linha.aderencia}% (${formatarNumero(linha.metaUnidades - linha.realUnidades)} unidades abaixo da meta).`
         : `Sem paradas registradas relevantes; desempenho ficou em ${linha.aderencia}% da meta.`;
 
       return [
@@ -475,9 +485,16 @@ const RelatorioBoletimAI: React.FC = () => {
 
     const ocorrenciasGerais = linhasParaRelatorio.flatMap(l => l.turnos.flatMap(t => t.ocorrencias.map(o => ({ ...o, linha: l.rotuloCurto }))));
     const topOc = [...ocorrenciasGerais].sort((a, b) => b.totalMin - a.totalMin).slice(0, 3);
+    const formatarNomeOc = (oc: any) => {
+      const eq = String(oc?.equipamento || '').trim();
+      const tipoTxt = Array.isArray(oc?.tipos) && oc.tipos.length ? ` (${oc.tipos.join(', ')})` : '';
+      if (eq.toUpperCase() === 'GERAL') return tipoTxt ? `Parada geral${tipoTxt}` : 'Parada geral';
+      const nomeEq = eq ? (eq.charAt(0) + eq.slice(1).toLowerCase()) : 'Equipamento';
+      return `${nomeEq}${tipoTxt}`;
+    };
     const padroes = [
-      topOc[0] ? `${topOc[0].equipamento} na ${topOc[0].linha} foi o maior foco de perda, com ${topOc[0].totalMin} minutos acumulados.` : `Não houve paradas significativas registradas no período.`,
-      topOc[1] ? `${topOc[1].equipamento} na ${topOc[1].linha} também impactou o resultado, somando ${topOc[1].totalMin} minutos.` : `As linhas com produção ativa mantiveram ocorrências pontuais.`,
+      topOc[0] ? `${formatarNomeOc(topOc[0])} na ${topOc[0].linha} foi o maior foco de perda, com ${topOc[0].totalMin} minutos acumulados.` : `Não houve paradas significativas registradas no período.`,
+      topOc[1] ? `${formatarNomeOc(topOc[1])} na ${topOc[1].linha} também impactou o resultado, somando ${topOc[1].totalMin} minutos.` : `As linhas com produção ativa mantiveram ocorrências pontuais.`,
       ...ranking.slice(0, 2).map(r => `${r.linha} encerrou com ${r.aderencia}% de aderência ao plano.`),
       `Gap total do período: ${formatarNumero(gapGeral)} unidades (${aderenciaGeral}% de aderência geral).`
     ].slice(0, 5);
