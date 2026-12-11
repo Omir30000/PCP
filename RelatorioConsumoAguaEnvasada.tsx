@@ -39,7 +39,7 @@ const RelatorioConsumoAguaEnvasada: React.FC = () => {
   const [registros, setRegistros] = useState<any[]>([]);
   const [linhas, setLinhas] = useState<Linha[]>([]);
   const [produtos, setProdutos] = useState<any[]>([]);
-  const [percentualDesperdicio, setPercentualDesperdicio] = useState<number>(20);
+  const [percentualSanitizacao, setPercentualSanitizacao] = useState<number>(20);
   const reportRef = useRef<HTMLDivElement>(null);
   const produtosMapRef = useRef<Record<string, any>>({});
 
@@ -164,9 +164,9 @@ const RelatorioConsumoAguaEnvasada: React.FC = () => {
     return { linhasResumo, linhasComDados, totalUnidades, totalLitros };
   }, [registros, linhas, produtos]);
 
-  const fatorDesperdicio = 1 + (Number(percentualDesperdicio) || 0) / 100;
-  const totalComDesperdicio = analytics.totalLitros * fatorDesperdicio;
-  const desperdicioLitros = totalComDesperdicio - analytics.totalLitros;
+  const fatorSanitizacao = 1 + (Number(percentualSanitizacao) || 0) / 100;
+  const totalComSanitizacao = analytics.totalLitros * fatorSanitizacao;
+  const sanitizacaoLitros = totalComSanitizacao - analytics.totalLitros;
 
   const handlePrint = () => {
     if (!reportRef.current) return;
@@ -245,16 +245,16 @@ const RelatorioConsumoAguaEnvasada: React.FC = () => {
           <div className="flex items-center gap-3 bg-white/10 px-4 py-2 rounded-2xl border-2 border-white/5 focus-within:border-amber-500 transition-all shadow-sm">
             <Percent className="w-5 h-5 text-amber-400" />
             <div className="flex flex-col">
-              <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest leading-none mb-1">Desperdício (%)</span>
+              <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest leading-none mb-1">Sanitização (%)</span>
               <input
                 type="number"
                 min={0}
                 max={500}
                 step={1}
-                value={percentualDesperdicio}
-                onChange={(e) => setPercentualDesperdicio(Number(e.target.value))}
+                value={percentualSanitizacao}
+                onChange={(e) => setPercentualSanitizacao(Number(e.target.value))}
                 className="bg-transparent text-[13px] font-black outline-none text-white w-20"
-                title="Percentual de desperdício"
+                title="Percentual de sanitização"
               />
             </div>
           </div>
@@ -329,23 +329,23 @@ const RelatorioConsumoAguaEnvasada: React.FC = () => {
 
             <div className="bg-white border-2 border-amber-200 p-6 rounded-3xl">
               <p className="text-[9px] font-black text-amber-600 uppercase tracking-[0.25em] mb-2 flex items-center gap-2">
-                <AlertTriangle className="w-3.5 h-3.5" /> Desperdício ({formatNumber(Number(percentualDesperdicio) || 0)}%)
+                <AlertTriangle className="w-3.5 h-3.5" /> Sanitização ({formatNumber(Number(percentualSanitizacao) || 0)}%)
               </p>
               <p className="text-4xl font-black tracking-tighter leading-none text-amber-600">
-                {formatNumber(desperdicioLitros / 1000, 2)} <span className="text-sm">m³</span>
+                {formatNumber(sanitizacaoLitros / 1000, 2)} <span className="text-sm">m³</span>
               </p>
               <p className="text-[10px] font-bold text-slate-500 mt-2 uppercase tracking-widest">
-                {formatNumber(desperdicioLitros)} litros
+                {formatNumber(sanitizacaoLitros)} litros
               </p>
             </div>
 
             <div className="bg-cyan-600 text-white p-6 rounded-3xl shadow-lg shadow-cyan-600/20">
-              <p className="text-[9px] font-black text-cyan-100 uppercase tracking-[0.25em] mb-2">Total com Desperdício</p>
+              <p className="text-[9px] font-black text-cyan-100 uppercase tracking-[0.25em] mb-2">Total com Sanitização</p>
               <p className="text-4xl font-black tracking-tighter leading-none">
-                {formatNumber(totalComDesperdicio / 1000, 2)} <span className="text-sm text-cyan-100">m³</span>
+                {formatNumber(totalComSanitizacao / 1000, 2)} <span className="text-sm text-cyan-100">m³</span>
               </p>
               <p className="text-[10px] font-bold text-cyan-100 mt-2 uppercase tracking-widest">
-                {formatNumber(totalComDesperdicio)} litros
+                {formatNumber(totalComSanitizacao)} litros
               </p>
             </div>
 
@@ -360,7 +360,7 @@ const RelatorioConsumoAguaEnvasada: React.FC = () => {
 
           <p className="text-[10px] text-slate-500 font-medium">
             Cálculo: <span className="font-bold">Envasado (L) = Quantidade Produzida × Volume do SKU</span>. 
-            O desperdício é aplicado sobre o envasado no percentual configurado ({formatNumber(Number(percentualDesperdicio) || 0)}%).
+            A sanitização (perdas de processo/limpeza) é aplicada sobre o envasado no percentual configurado ({formatNumber(Number(percentualSanitizacao) || 0)}%).
           </p>
         </section>
 
@@ -375,8 +375,8 @@ const RelatorioConsumoAguaEnvasada: React.FC = () => {
 
           <div className="space-y-6">
             {analytics.linhasResumo.map((linha) => {
-              const linhaDesperdicio = linha.totalLitros * (fatorDesperdicio - 1);
-              const linhaTotalComDesperdicio = linha.totalLitros * fatorDesperdicio;
+              const linhaSanitizacao = linha.totalLitros * (fatorSanitizacao - 1);
+              const linhaTotalComSanitizacao = linha.totalLitros * fatorSanitizacao;
               const semDados = linha.totalLitros <= 0 && linha.totalUnidades <= 0;
 
               return (
@@ -400,12 +400,12 @@ const RelatorioConsumoAguaEnvasada: React.FC = () => {
                         <p className="text-sm font-black text-cyan-400">{formatNumber(linha.totalLitros)} L</p>
                       </div>
                       <div>
-                        <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest">Desperdício</p>
-                        <p className="text-sm font-black text-amber-400">{formatNumber(linhaDesperdicio)} L</p>
+                        <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest">Sanitização</p>
+                        <p className="text-sm font-black text-amber-400">{formatNumber(linhaSanitizacao)} L</p>
                       </div>
                       <div>
-                        <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest">Total c/ Desp.</p>
-                        <p className="text-sm font-black text-white">{formatNumber(linhaTotalComDesperdicio)} L</p>
+                        <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest">Total c/ Sanit.</p>
+                        <p className="text-sm font-black text-white">{formatNumber(linhaTotalComSanitizacao)} L</p>
                       </div>
                       <div>
                         <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest">Unidades</p>
@@ -428,15 +428,15 @@ const RelatorioConsumoAguaEnvasada: React.FC = () => {
                               <th className="text-left py-3 px-2 text-[9px] font-black text-slate-500 uppercase tracking-widest">Volume</th>
                               <th className="text-right py-3 px-2 text-[9px] font-black text-slate-500 uppercase tracking-widest">Qtd Produzida</th>
                               <th className="text-right py-3 px-2 text-[9px] font-black text-slate-500 uppercase tracking-widest">Envasado (L)</th>
-                              <th className="text-right py-3 px-2 text-[9px] font-black text-slate-500 uppercase tracking-widest">+ {formatNumber(Number(percentualDesperdicio) || 0)}% Desp. (L)</th>
+                              <th className="text-right py-3 px-2 text-[9px] font-black text-slate-500 uppercase tracking-widest">+ {formatNumber(Number(percentualSanitizacao) || 0)}% Sanit. (L)</th>
                               <th className="text-right py-3 px-2 text-[9px] font-black text-slate-500 uppercase tracking-widest">Total (L)</th>
                               <th className="text-right py-3 px-2 text-[9px] font-black text-slate-500 uppercase tracking-widest">Total (m³)</th>
                             </tr>
                           </thead>
                           <tbody>
                             {linha.skus.map((sku) => {
-                              const skuDesp = sku.litrosEnvasados * (fatorDesperdicio - 1);
-                              const skuTotal = sku.litrosEnvasados * fatorDesperdicio;
+                              const skuSanit = sku.litrosEnvasados * (fatorSanitizacao - 1);
+                              const skuTotal = sku.litrosEnvasados * fatorSanitizacao;
                               return (
                                 <tr key={sku.id} className="border-b border-slate-50 hover:bg-slate-50/60">
                                   <td className="py-3 px-2">
@@ -448,7 +448,7 @@ const RelatorioConsumoAguaEnvasada: React.FC = () => {
                                   <td className="py-3 px-2 text-[11px] font-semibold text-slate-600">{sku.volume}</td>
                                   <td className="py-3 px-2 text-right font-black text-slate-900 tabular-nums">{formatNumber(sku.unidades)}</td>
                                   <td className="py-3 px-2 text-right font-bold text-cyan-700 tabular-nums">{formatNumber(sku.litrosEnvasados, 1)}</td>
-                                  <td className="py-3 px-2 text-right font-bold text-amber-600 tabular-nums">{formatNumber(skuDesp, 1)}</td>
+                                  <td className="py-3 px-2 text-right font-bold text-amber-600 tabular-nums">{formatNumber(skuSanit, 1)}</td>
                                   <td className="py-3 px-2 text-right font-black text-slate-900 tabular-nums">{formatNumber(skuTotal, 1)}</td>
                                   <td className="py-3 px-2 text-right font-black text-slate-700 tabular-nums">{formatNumber(skuTotal / 1000, 3)}</td>
                                 </tr>
@@ -462,9 +462,9 @@ const RelatorioConsumoAguaEnvasada: React.FC = () => {
                               </td>
                               <td className="py-3 px-2 text-right font-black text-slate-900 tabular-nums">{formatNumber(linha.totalUnidades)}</td>
                               <td className="py-3 px-2 text-right font-black text-cyan-700 tabular-nums">{formatNumber(linha.totalLitros, 1)}</td>
-                              <td className="py-3 px-2 text-right font-black text-amber-600 tabular-nums">{formatNumber(linhaDesperdicio, 1)}</td>
-                              <td className="py-3 px-2 text-right font-black text-slate-900 tabular-nums">{formatNumber(linhaTotalComDesperdicio, 1)}</td>
-                              <td className="py-3 px-2 text-right font-black text-slate-700 tabular-nums">{formatNumber(linhaTotalComDesperdicio / 1000, 3)}</td>
+                              <td className="py-3 px-2 text-right font-black text-amber-600 tabular-nums">{formatNumber(linhaSanitizacao, 1)}</td>
+                              <td className="py-3 px-2 text-right font-black text-slate-900 tabular-nums">{formatNumber(linhaTotalComSanitizacao, 1)}</td>
+                              <td className="py-3 px-2 text-right font-black text-slate-700 tabular-nums">{formatNumber(linhaTotalComSanitizacao / 1000, 3)}</td>
                             </tr>
                           </tfoot>
                         </table>
@@ -490,14 +490,14 @@ const RelatorioConsumoAguaEnvasada: React.FC = () => {
               <p className="text-[10px] font-bold text-cyan-700 mt-1">{formatNumber(analytics.totalLitros / 1000, 3)} m³</p>
             </div>
             <div className="p-4 rounded-2xl bg-amber-50 border border-amber-100">
-              <p className="text-[9px] font-black text-amber-700 uppercase tracking-widest mb-1">Desperdício ({formatNumber(Number(percentualDesperdicio) || 0)}%)</p>
-              <p className="text-2xl font-black text-amber-700">{formatNumber(desperdicioLitros)} <span className="text-sm">L</span></p>
-              <p className="text-[10px] font-bold text-amber-700 mt-1">{formatNumber(desperdicioLitros / 1000, 3)} m³</p>
+              <p className="text-[9px] font-black text-amber-700 uppercase tracking-widest mb-1">Sanitização ({formatNumber(Number(percentualSanitizacao) || 0)}%)</p>
+              <p className="text-2xl font-black text-amber-700">{formatNumber(sanitizacaoLitros)} <span className="text-sm">L</span></p>
+              <p className="text-[10px] font-bold text-amber-700 mt-1">{formatNumber(sanitizacaoLitros / 1000, 3)} m³</p>
             </div>
             <div className="p-4 rounded-2xl bg-cyan-600 text-white">
-              <p className="text-[9px] font-black text-cyan-100 uppercase tracking-widest mb-1">Total Previsto (Envasado + Desperdício)</p>
-              <p className="text-2xl font-black">{formatNumber(totalComDesperdicio)} <span className="text-sm text-cyan-100">L</span></p>
-              <p className="text-[10px] font-bold text-cyan-100 mt-1">{formatNumber(totalComDesperdicio / 1000, 3)} m³</p>
+              <p className="text-[9px] font-black text-cyan-100 uppercase tracking-widest mb-1">Total Previsto (Envasado + Sanitização)</p>
+              <p className="text-2xl font-black">{formatNumber(totalComSanitizacao)} <span className="text-sm text-cyan-100">L</span></p>
+              <p className="text-[10px] font-bold text-cyan-100 mt-1">{formatNumber(totalComSanitizacao / 1000, 3)} m³</p>
             </div>
           </div>
         </section>
