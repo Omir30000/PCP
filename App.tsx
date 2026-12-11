@@ -25,6 +25,7 @@ import RelatorioDowntimeTecnico from './RelatorioDowntimeTecnico';
 import RelatorioBoletimPro from './RelatorioBoletimPro';
 import RelatorioConsumoAgua from './RelatorioConsumoAgua';
 import RelatorioConsumoAguaSKU from './RelatorioConsumoAguaSKU';
+import RelatorioConsumoAguaEnvasada from './RelatorioConsumoAguaEnvasada';
 import DadosPoco from './DadosPoco';
 import RelatorioTop5Equipamentos from './RelatorioTop5Equipamentos';
 import RelatorioDowntimePorMaquina from './RelatorioDowntimePorMaquina';
@@ -97,6 +98,7 @@ type Tab =
   | 'relatorio_boletim_pro'
   | 'relatorio_consumo_agua'
   | 'relatorio_consumo_agua_sku'
+  | 'relatorio_consumo_agua_envasada'
   | 'dados_poco'
   | 'analitica_downtime_ai'
   | 'downtime_horas_ia'
@@ -169,13 +171,13 @@ const App: React.FC = () => {
        'analise_disponibilidade', 'relatorios', 'relatorio_boletim', 'relatorio_apontamento_conferencia', 'top5_equipamentos',
        'relatorios_downtime', 'relatorios_downtime_horas', 'relatorio_downtime_tecnico',
        'analise_gargalos', 'relatorio_boletim_pro', 'relatorio_boletim_ai',
-       'relatorio_consumo_agua', 'relatorio_consumo_agua_sku', 'dados_poco',
+       'relatorio_consumo_agua', 'relatorio_consumo_agua_sku', 'relatorio_consumo_agua_envasada', 'dados_poco',
        'analitica_downtime_ai', 'downtime_horas_ia', 'relatorio_downtime_maquina'].forEach(t => perms.add(t));
     } else if (role === 'lider') {
       ['analise_disponibilidade', 'relatorios', 'relatorio_boletim', 'relatorio_apontamento_conferencia', 'top5_equipamentos',
        'relatorios_downtime', 'relatorios_downtime_horas', 'relatorio_downtime_tecnico',
        'analise_gargalos', 'relatorio_boletim_pro', 'relatorio_boletim_ai',
-       'relatorio_consumo_agua', 'relatorio_consumo_agua_sku', 'dados_poco',
+       'relatorio_consumo_agua', 'relatorio_consumo_agua_sku', 'relatorio_consumo_agua_envasada', 'dados_poco',
        'analitica_downtime_ai', 'downtime_horas_ia', 'relatorio_downtime_maquina'].forEach(t => perms.add(t));
     } else if (role === 'vendas') {
       perms.delete('registro');
@@ -195,9 +197,12 @@ const App: React.FC = () => {
 
       if (data && data.length > 0) {
         const dbSet = new Set(data.map((d: any) => d.tela));
-        // Garante visibilidade de novas telas para perfis que j? t?m acesso a relat?rios
+        // Garante visibilidade de novas telas para perfis que já têm acesso a relatórios
         if ((dbSet.has('relatorio_boletim') || dbSet.has('relatorios')) && !dbSet.has('relatorio_apontamento_conferencia')) {
           dbSet.add('relatorio_apontamento_conferencia');
+        }
+        if ((dbSet.has('relatorio_consumo_agua') || dbSet.has('relatorio_consumo_agua_sku') || dbSet.has('relatorios')) && !dbSet.has('relatorio_consumo_agua_envasada')) {
+          dbSet.add('relatorio_consumo_agua_envasada');
         }
         setScreenPermissions(dbSet);
         return;
@@ -409,13 +414,14 @@ const App: React.FC = () => {
                 {screenPermissions.has('analise_disponibilidade') && <NavItem id="analise_disponibilidade" icon={Scale} label="Balanço" isSubItem={isSidebarExpanded} />}
                 {screenPermissions.has('relatorios') && <NavItem id="relatorios" icon={FileText} label="Boletim" isSubItem={isSidebarExpanded} />}
                 {screenPermissions.has('relatorio_boletim') && <NavItem id="relatorio_boletim" icon={Calculator} label="Boletim Turno" isSubItem={isSidebarExpanded} />}
-                {screenPermissions.has('relatorio_apontamento_conferencia') && <NavItem id="relatorio_apontamento_conferencia" icon={ClipboardPenLine} label="Apontamento Confer?ncia" isSubItem={isSidebarExpanded} />}
+                {screenPermissions.has('relatorio_apontamento_conferencia') && <NavItem id="relatorio_apontamento_conferencia" icon={ClipboardPenLine} label="Apontamento Conferência" isSubItem={isSidebarExpanded} />}
                 {screenPermissions.has('top5_equipamentos') && <NavItem id="top5_equipamentos" icon={Gauge} label="Top 5 Equipamentos" isSubItem={isSidebarExpanded} />}
                 {screenPermissions.has('relatorios_downtime') && <NavItem id="relatorios_downtime" icon={ZapOff} label="Downtime (Min)" isSubItem={isSidebarExpanded} />}
                 {screenPermissions.has('relatorios_downtime_horas') && <NavItem id="relatorios_downtime_horas" icon={Clock} label="Downtime (Horas)" isSubItem={isSidebarExpanded} />}
                 {screenPermissions.has('relatorio_downtime_tecnico') && <NavItem id="relatorio_downtime_tecnico" icon={Activity} label="Downtime Técnico" isSubItem={isSidebarExpanded} />}
                 {screenPermissions.has('relatorio_downtime_maquina') && <NavItem id="relatorio_downtime_maquina" icon={Settings} label="Downtime por Máquina" isSubItem={isSidebarExpanded} />}
                 {screenPermissions.has('analise_gargalos') && <NavItem id="analise_gargalos" icon={TrendingDown} label="Gargalos" isSubItem={isSidebarExpanded} />}
+                {screenPermissions.has('relatorio_consumo_agua_envasada') && <NavItem id="relatorio_consumo_agua_envasada" icon={Droplets} label="Consumo de Água (Envasado)" isSubItem={isSidebarExpanded} />}
               </div>
             </>
           )}
@@ -436,7 +442,7 @@ const App: React.FC = () => {
                   <ChevronDown className={`w-3 h-3 text-slate-600 transition-all duration-300 ${isAIReportsOpen ? '' : '-rotate-90'}`} />
                 </button>
               )}
-              <div className={`space-y-0.5 transition-all duration-500 overflow-hidden ${isAIReportsOpen || !isSidebarExpanded ? 'max-h-[300px] opacity-100' : 'max-h-0 opacity-0'}`}>
+              <div className={`space-y-0.5 transition-all duration-500 overflow-hidden ${isAIReportsOpen || !isSidebarExpanded ? 'max-h-[340px] opacity-100' : 'max-h-0 opacity-0'}`}>
                 {screenPermissions.has('relatorio_boletim_pro') && <NavItem id="relatorio_boletim_pro" icon={Sparkles} label="Boletim Pro" isSubItem={isSidebarExpanded} />}
                 {screenPermissions.has('relatorio_consumo_agua') && <NavItem id="relatorio_consumo_agua" icon={Droplets} label="Consumo de Água" isSubItem={isSidebarExpanded} />}
                 {screenPermissions.has('relatorio_consumo_agua_sku') && <NavItem id="relatorio_consumo_agua_sku" icon={Boxes} label="Boletim por SKU" isSubItem={isSidebarExpanded} />}
@@ -544,6 +550,7 @@ const App: React.FC = () => {
           {activeTab === 'relatorio_boletim_pro' && <RelatorioBoletimPro />}
           {activeTab === 'relatorio_consumo_agua' && <RelatorioConsumoAgua />}
           {activeTab === 'relatorio_consumo_agua_sku' && <RelatorioConsumoAguaSKU />}
+          {activeTab === 'relatorio_consumo_agua_envasada' && <RelatorioConsumoAguaEnvasada />}
           {activeTab === 'dados_poco' && <DadosPoco />}
           {activeTab === 'relatorio_boletim_ai' && <RelatorioBoletimAI />}
           {activeTab === 'analitica_downtime_ai' && <RelatorioAnaliticaDowntimeAI />}
@@ -651,6 +658,7 @@ const App: React.FC = () => {
                   {screenPermissions.has('relatorio_downtime_tecnico') && <NavItem id="relatorio_downtime_tecnico" icon={Activity} label="Downtime Técnico" onClick={() => setIsMobileMenuOpen(false)} />}
                   {screenPermissions.has('relatorio_downtime_maquina') && <NavItem id="relatorio_downtime_maquina" icon={Settings} label="Downtime por Máquina" onClick={() => setIsMobileMenuOpen(false)} />}
                   {screenPermissions.has('analise_gargalos') && <NavItem id="analise_gargalos" icon={TrendingDown} label="Gargalos" onClick={() => setIsMobileMenuOpen(false)} />}
+                  {screenPermissions.has('relatorio_consumo_agua_envasada') && <NavItem id="relatorio_consumo_agua_envasada" icon={Droplets} label="Consumo de Água (Envasado)" onClick={() => setIsMobileMenuOpen(false)} />}
                   <div className="h-px bg-white/5 my-4" />
                   <p className="text-[8px] font-black text-slate-600 uppercase tracking-[0.2em] px-4 mb-2">Relatórios com IA</p>
                   {screenPermissions.has('relatorio_boletim_pro') && <NavItem id="relatorio_boletim_pro" icon={Sparkles} label="Boletim Pro" onClick={() => setIsMobileMenuOpen(false)} />}
