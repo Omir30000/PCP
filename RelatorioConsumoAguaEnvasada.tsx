@@ -28,6 +28,8 @@ type LinhaResumo = {
   nome: string;
   totalUnidades: number;
   totalLitros: number;
+  totalHoras: number;
+  litrosPorHora: number;
   skus: SkuResumo[];
 };
 
@@ -124,9 +126,11 @@ const RelatorioConsumoAguaEnvasada: React.FC = () => {
     const linhasResumo: LinhaResumo[] = idsLinhas.map((num) => {
       const regsDaLinha = registros.filter((r) => extrairNumeroLinha(r.linha_producao) === num);
       const skusMap: Record<string, SkuResumo> = {};
+      let totalHoras = 0;
 
       regsDaLinha.forEach((r) => {
         const prod = produtosMapRef.current[r.produto_id] || produtosMapRef.current[r.produto_volume];
+        totalHoras += Number(r.carga_horaria) || 0;
         if (!prod) return;
         const litrosUnidade = parseVolumeToLiters(prod.volume);
         const qtd = Number(r.quantidade_produzida) || 0;
@@ -147,12 +151,15 @@ const RelatorioConsumoAguaEnvasada: React.FC = () => {
       const skus = Object.values(skusMap).sort((a, b) => b.litrosEnvasados - a.litrosEnvasados);
       const totalUnidades = skus.reduce((acc, s) => acc + s.unidades, 0);
       const totalLitros = skus.reduce((acc, s) => acc + s.litrosEnvasados, 0);
+      const litrosPorHora = totalHoras > 0 ? totalLitros / totalHoras : 0;
 
       return {
         id: num,
         nome: `Linha ${num}`,
         totalUnidades,
         totalLitros,
+        totalHoras,
+        litrosPorHora,
         skus
       };
     });
@@ -160,8 +167,10 @@ const RelatorioConsumoAguaEnvasada: React.FC = () => {
     const linhasComDados = linhasResumo.filter((l) => l.totalLitros > 0 || l.totalUnidades > 0);
     const totalUnidades = linhasResumo.reduce((acc, l) => acc + l.totalUnidades, 0);
     const totalLitros = linhasResumo.reduce((acc, l) => acc + l.totalLitros, 0);
+    const totalHoras = linhasResumo.reduce((acc, l) => acc + l.totalHoras, 0);
+    const litrosPorHoraGeral = totalHoras > 0 ? totalLitros / totalHoras : 0;
 
-    return { linhasResumo, linhasComDados, totalUnidades, totalLitros };
+    return { linhasResumo, linhasComDados, totalUnidades, totalLitros, totalHoras, litrosPorHoraGeral };
   }, [registros, linhas, produtos]);
 
   const fatorSanitizacao = 1 + (Number(percentualSanitizacao) || 0) / 100;
@@ -316,7 +325,7 @@ const RelatorioConsumoAguaEnvasada: React.FC = () => {
             </h3>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-4">
             <div className="bg-slate-900 text-white p-6 rounded-3xl shadow-xl">
               <p className="text-[9px] font-black text-slate-400 uppercase tracking-[0.25em] mb-2">Volume Envasado</p>
               <p className="text-4xl font-black tracking-tighter leading-none">
@@ -356,6 +365,16 @@ const RelatorioConsumoAguaEnvasada: React.FC = () => {
               </p>
               <p className="text-[10px] font-bold text-slate-500 mt-2 uppercase tracking-widest">unidades (SKUs)</p>
             </div>
+
+            <div className="bg-white border-2 border-cyan-200 p-6 rounded-3xl">
+              <p className="text-[9px] font-black text-cyan-700 uppercase tracking-[0.25em] mb-2">Consumo por Hora (Fábrica)</p>
+              <p className="text-4xl font-black tracking-tighter leading-none text-cyan-700">
+                {formatNumber(analytics.litrosPorHoraGeral / 1000, 2)} <span className="text-sm">m³/h</span>
+              </p>
+              <p className="text-[10px] font-bold text-slate-500 mt-2 uppercase tracking-widest">
+                {formatNumber(analytics.litrosPorHoraGeral)} L/h • {formatNumber(analytics.totalHoras, 1)} h apuradas
+              </p>
+            </div>
           </div>
 
           <p className="text-[10px] text-slate-500 font-medium">
@@ -394,7 +413,7 @@ const RelatorioConsumoAguaEnvasada: React.FC = () => {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-6">
+                    <div className="grid grid-cols-2 md:grid-cols-5 gap-3 md:gap-6">
                       <div>
                         <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest">Envasado</p>
                         <p className="text-sm font-black text-cyan-400">{formatNumber(linha.totalLitros)} L</p>
@@ -410,6 +429,11 @@ const RelatorioConsumoAguaEnvasada: React.FC = () => {
                       <div>
                         <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest">Unidades</p>
                         <p className="text-sm font-black text-slate-200">{formatNumber(linha.totalUnidades)}</p>
+                      </div>
+                      <div>
+                        <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest">Consumo / Hora</p>
+                        <p className="text-sm font-black text-emerald-400">{formatNumber(linha.litrosPorHora / 1000, 2)} m³/h</p>
+                        <p className="text-[9px] font-bold text-slate-400">{formatNumber(linha.litrosPorHora)} L/h • {formatNumber(linha.totalHoras, 1)} h</p>
                       </div>
                     </div>
                   </div>
@@ -483,7 +507,7 @@ const RelatorioConsumoAguaEnvasada: React.FC = () => {
             <Layers className="w-5 h-5 text-cyan-400" />
             <h3 className="text-sm font-black uppercase tracking-[0.2em]">Total Geral do Período (Todas as Linhas)</h3>
           </div>
-          <div className="p-6 grid grid-cols-1 md:grid-cols-3 gap-4 bg-white">
+          <div className="p-6 grid grid-cols-1 md:grid-cols-4 gap-4 bg-white">
             <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100">
               <p className="text-[9px] font-black text-slate-500 uppercase tracking-widest mb-1">Água Envasada</p>
               <p className="text-2xl font-black text-slate-900">{formatNumber(analytics.totalLitros)} <span className="text-sm text-slate-500">L</span></p>
@@ -498,6 +522,11 @@ const RelatorioConsumoAguaEnvasada: React.FC = () => {
               <p className="text-[9px] font-black text-cyan-100 uppercase tracking-widest mb-1">Total Previsto (Envasado + Sanitização)</p>
               <p className="text-2xl font-black">{formatNumber(totalComSanitizacao)} <span className="text-sm text-cyan-100">L</span></p>
               <p className="text-[10px] font-bold text-cyan-100 mt-1">{formatNumber(totalComSanitizacao / 1000, 3)} m³</p>
+            </div>
+            <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-100">
+              <p className="text-[9px] font-black text-emerald-700 uppercase tracking-widest mb-1">Consumo Médio por Hora (Fábrica)</p>
+              <p className="text-2xl font-black text-emerald-700">{formatNumber(analytics.litrosPorHoraGeral / 1000, 2)} <span className="text-sm">m³/h</span></p>
+              <p className="text-[10px] font-bold text-emerald-700 mt-1">{formatNumber(analytics.litrosPorHoraGeral)} L/h ({formatNumber(analytics.totalHoras, 1)} h)</p>
             </div>
           </div>
         </section>
