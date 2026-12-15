@@ -127,7 +127,17 @@ const Relatorios: React.FC = () => {
 
     const linesSummary = linhas.length > 0
       ? linhas.map(linha => {
-      const regsDaLinha = registros.filter(r => r.linha_id === linha.id);
+      const regsDaLinha = registros.filter(r => {
+        if (r.linha_id && r.linha_id === linha.id) return true;
+        const regNome = String(r.linha_producao || '').toUpperCase().trim();
+        const linhaNome = String(linha.nome || '').toUpperCase().trim();
+        if (!regNome) return false;
+        if (regNome === linhaNome) return true;
+        const numLinha = linhaNome.match(/(\d+)/)?.[1];
+        const numReg = regNome.match(/(\d+)/)?.[1];
+        if (numLinha && numReg && Number(numLinha) === Number(numReg)) return true;
+        return regNome.includes(linhaNome) || linhaNome.includes(regNome);
+      });
 
       let totalQty = 0;
       let totalDowntimeLinha = 0;
