@@ -116,6 +116,11 @@ const Relatorios: React.FC = () => {
     return `${day}/${month}/${year}`;
   };
 
+  const extrairNumeroLinha = (valor: string): string | null => {
+    const m = String(valor || '').match(/linha\s*0*(\d+)/i);
+    return m ? m[1] : null;
+  };
+
   const analytics = useMemo(() => {
     const d1 = new Date(dataInicio);
     const d2 = new Date(dataFim);
@@ -127,16 +132,17 @@ const Relatorios: React.FC = () => {
 
     const linesSummary = linhas.length > 0
       ? linhas.map(linha => {
+      const numLinha = extrairNumeroLinha(linha.nome);
       const regsDaLinha = registros.filter(r => {
         if (r.linha_id && r.linha_id === linha.id) return true;
+        if (numLinha) {
+          const numReg = extrairNumeroLinha(r.linha_producao);
+          if (numReg) return numReg === numLinha;
+        }
         const regNome = String(r.linha_producao || '').toUpperCase().trim();
         const linhaNome = String(linha.nome || '').toUpperCase().trim();
         if (!regNome) return false;
-        if (regNome === linhaNome) return true;
-        const numLinha = linhaNome.match(/(\d+)/)?.[1];
-        const numReg = regNome.match(/(\d+)/)?.[1];
-        if (numLinha && numReg && Number(numLinha) === Number(numReg)) return true;
-        return regNome.includes(linhaNome) || linhaNome.includes(regNome);
+        return regNome === linhaNome;
       });
 
       let totalQty = 0;
