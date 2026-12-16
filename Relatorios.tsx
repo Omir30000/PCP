@@ -122,6 +122,12 @@ const Relatorios: React.FC = () => {
   };
 
   const analytics = useMemo(() => {
+    let idsLinhas = linhas
+      .map(l => extrairNumeroLinha(l.nome))
+      .filter((n): n is string => n != null)
+      .sort((a, b) => Number(a) - Number(b));
+    if (idsLinhas.length === 0) idsLinhas = ['1', '2', '3', '4', '5'];
+
     const d1 = new Date(dataInicio);
     const d2 = new Date(dataFim);
     const diffTime = Math.abs(d2.getTime() - d1.getTime());
@@ -130,20 +136,8 @@ const Relatorios: React.FC = () => {
     let totalCargaHorariaGlobalMin = 0;
     const bottlenecksMap: Record<string, number> = {};
 
-    const linesSummary = linhas.length > 0
-      ? linhas.map(linha => {
-      const numLinha = extrairNumeroLinha(linha.nome);
-      const regsDaLinha = registros.filter(r => {
-        if (r.linha_id && r.linha_id === linha.id) return true;
-        if (numLinha) {
-          const numReg = extrairNumeroLinha(r.linha_producao);
-          if (numReg) return numReg === numLinha;
-        }
-        const regNome = String(r.linha_producao || '').toUpperCase().trim();
-        const linhaNome = String(linha.nome || '').toUpperCase().trim();
-        if (!regNome) return false;
-        return regNome === linhaNome;
-      });
+    const linesSummary = idsLinhas.map(num => {
+      const regsDaLinha = registros.filter(r => extrairNumeroLinha(r.linha_producao) === num);
 
       let totalQty = 0;
       let totalDowntimeLinha = 0;
@@ -214,12 +208,12 @@ const Relatorios: React.FC = () => {
       const totalBundles = skusSummary.reduce((acc, s) => acc + s.pacotes, 0);
       const totalPallets = skusSummary.reduce((acc, s) => acc + s.paletes, 0);
 
-      // SINCRO COM DASHBOARD: Eficiência = Produzido / Capacidade Nominal
+      // SINCRO COM BOLETIM IA: Efici?ncia = Produzido / Capacidade Nominal
       const eficiencia = totalCapNominalLinha > 0 ? (totalQty / totalCapNominalLinha) * 100 : 0;
 
       return {
-        id: linha.id,
-        nome: linha.nome,
+        id: num,
+        nome: `Linha ${num}`,
         status,
         producaoTotal: totalQty,
         totalBundles,
@@ -230,8 +224,7 @@ const Relatorios: React.FC = () => {
         downtime: totalDowntimeLinha || 0,
         skusSummary
       };
-    })
-      : [];
+    });
 
     const totalProduzidoGeral = linesSummary.reduce((acc, l) => acc + l.producaoTotal, 0);
     const totalCapNominalGeral = linesSummary.reduce((acc, l) => acc + (l.capNominal || 0), 0);
