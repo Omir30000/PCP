@@ -236,17 +236,25 @@ const RelatorioBoletimPro: React.FC = () => {
     return `${day}/${month}/${year}`;
   };
 
+  const extrairNumeroLinha = (valor: string): string | null => {
+    const m = String(valor || '').match(/linha\s*0*(\d+)/i);
+    return m ? m[1] : null;
+  };
+
   const analytics = useMemo(() => {
-    const idsLinhas = ['1', '2', '3', '4', '5'];
+    let idsLinhas = linhas
+      .map(l => extrairNumeroLinha(l.nome))
+      .filter((n): n is string => n != null)
+      .sort((a, b) => Number(a) - Number(b));
+    if (idsLinhas.length === 0) idsLinhas = ['1', '2', '3', '4', '5'];
+
     const registrosFiltradosTurno = filtroTurno === 'GLOBAL'
       ? registros
       : registros.filter(r => r.turno === filtroTurno);
 
     const linesSummary = idsLinhas.map(num => {
       const regsDaLinha = registrosFiltradosTurno.filter(r =>
-        String(r.linha_producao).includes(num) ||
-        String(r.linha_producao).toUpperCase().includes(`LINHA ${num}`) ||
-        String(r.linha_producao).toUpperCase().includes(`LINHA 0${num}`)
+        extrairNumeroLinha(r.linha_producao) === num
       );
       let totalQty = 0;
       let totalCapNominalLinha = 0;
@@ -279,7 +287,7 @@ const RelatorioBoletimPro: React.FC = () => {
     const totalProduzidoGeral = linesSummary.reduce((acc, l) => acc + l.producaoTotal, 0);
     const totalCapNominalGeral = linesSummary.reduce((acc, l) => acc + l.capNominal, 0);
     return { linesSummary, factoryTotals: { totalUnits: totalProduzidoGeral, bundles: linesSummary.reduce((acc, l) => acc + l.totalBundles, 0), pallets: parseFloat(linesSummary.reduce((acc, l) => acc + l.totalPallets, 0).toFixed(1)), avgEfficiency: totalCapNominalGeral > 0 ? (totalProduzidoGeral / totalCapNominalGeral) * 100 : 0 } };
-  }, [registros, filtroTurno]);
+  }, [registros, filtroTurno, linhas]);
 
   return (
     <div className="w-full max-w-[98%] mx-auto space-y-8 animate-in fade-in duration-500 pb-12 font-sans text-slate-900 print:text-black">
