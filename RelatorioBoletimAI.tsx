@@ -45,8 +45,13 @@ interface Contato {
 }
 
 const extrairNumeroLinha = (valor: string): string | null => {
-  const m = String(valor || '').match(/linha\s*0*(\d+)/i);
-  return m ? m[1] : null;
+  const s = String(valor || '').trim();
+  const m = s.match(/linha\s*0*(\d+)/i);
+  if (m) return m[1];
+  const onlyNum = s.match(/^0*(\d+)$/);
+  if (onlyNum) return onlyNum[1];
+  const anyNum = s.match(/\b0*(\d+)\b/);
+  return anyNum ? anyNum[1] : null;
 };
 
 const limparMarkdown = (texto: string): string => {
@@ -217,10 +222,22 @@ const RelatorioBoletimAI: React.FC = () => {
   };
 
   const analytics = useMemo(() => {
-    let idsLinhas = linhas
-      .map(l => extrairNumeroLinha(l.nome))
-      .filter((n): n is string => n != null)
-      .sort((a, b) => Number(a) - Number(b));
+    const linhaIdToNum: Record<string, string> = {};
+    linhas.forEach(l => {
+      const n = extrairNumeroLinha(l.nome);
+      if (n) linhaIdToNum[l.id] = n;
+    });
+    const resolverNumeroLinha = (r: any): string | null => {
+      const n = extrairNumeroLinha(r.linha_producao);
+      if (n) return n;
+      if (r.linha_id && linhaIdToNum[r.linha_id]) return linhaIdToNum[r.linha_id];
+      return null;
+    };
+
+    const idsSet = new Set<string>();
+    linhas.forEach(l => { const n = extrairNumeroLinha(l.nome); if (n) idsSet.add(n); });
+    registros.forEach(r => { const n = resolverNumeroLinha(r); if (n) idsSet.add(n); });
+    let idsLinhas = Array.from(idsSet).sort((a, b) => Number(a) - Number(b));
     if (idsLinhas.length === 0) idsLinhas = ['1', '2', '3', '4', '5'];
 
     const d1 = new Date(dataInicio);
@@ -241,7 +258,7 @@ const RelatorioBoletimAI: React.FC = () => {
 
     const linesSummary = idsLinhas.map(num => {
       const regsDaLinha = registrosFiltradosTurno.filter(r =>
-        extrairNumeroLinha(r.linha_producao) === num
+        resolverNumeroLinha(r) === num
       );
 
       let totalQty = 0;
@@ -360,11 +377,20 @@ const RelatorioBoletimAI: React.FC = () => {
       ? registros
       : registros.filter(r => r.turno === filtroTurno);
 
+    const linhaIdToNum: Record<string, string> = {};
+    linhas.forEach(l => { const n = extrairNumeroLinha(l.nome); if (n) linhaIdToNum[l.id] = n; });
+    const resolverNumeroLinha = (r: any): string | null => {
+      const n = extrairNumeroLinha(r.linha_producao);
+      if (n) return n;
+      if (r.linha_id && linhaIdToNum[r.linha_id]) return linhaIdToNum[r.linha_id];
+      return null;
+    };
+
     const linhasParaRelatorio = analytics.linesSummary
       .filter(l => l.status === 'active')
       .map(l => {
         const numero = l.id;
-        const regsDaLinha = registrosFiltradosTurno.filter(r => extrairNumeroLinha(r.linha_producao) === numero);
+        const regsDaLinha = registrosFiltradosTurno.filter(r => resolverNumeroLinha(r) === numero);
         const metaUnidades = Math.round(l.capNominal);
         const turnosMap: Record<string, {
           equipamentos: Record<string, { totalMin: number; quantidade: number; tipos: string[]; motivos: string[] }>;

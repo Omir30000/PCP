@@ -117,15 +117,33 @@ const Relatorios: React.FC = () => {
   };
 
   const extrairNumeroLinha = (valor: string): string | null => {
-    const m = String(valor || '').match(/linha\s*0*(\d+)/i);
-    return m ? m[1] : null;
+    const s = String(valor || '').trim();
+    const m = s.match(/linha\s*0*(\d+)/i);
+    if (m) return m[1];
+    const onlyNum = s.match(/^0*(\d+)$/);
+    if (onlyNum) return onlyNum[1];
+    const anyNum = s.match(/\b0*(\d+)\b/);
+    return anyNum ? anyNum[1] : null;
   };
 
   const analytics = useMemo(() => {
-    let idsLinhas = linhas
-      .map(l => extrairNumeroLinha(l.nome))
-      .filter((n): n is string => n != null)
-      .sort((a, b) => Number(a) - Number(b));
+    const linhaIdToNum: Record<string, string> = {};
+    linhas.forEach(l => {
+      const n = extrairNumeroLinha(l.nome);
+      if (n) linhaIdToNum[l.id] = n;
+    });
+
+    const resolverNumeroLinha = (r: any): string | null => {
+      const n = extrairNumeroLinha(r.linha_producao);
+      if (n) return n;
+      if (r.linha_id && linhaIdToNum[r.linha_id]) return linhaIdToNum[r.linha_id];
+      return null;
+    };
+
+    const idsSet = new Set<string>();
+    linhas.forEach(l => { const n = extrairNumeroLinha(l.nome); if (n) idsSet.add(n); });
+    registros.forEach(r => { const n = resolverNumeroLinha(r); if (n) idsSet.add(n); });
+    let idsLinhas = Array.from(idsSet).sort((a, b) => Number(a) - Number(b));
     if (idsLinhas.length === 0) idsLinhas = ['1', '2', '3', '4', '5'];
 
     const d1 = new Date(dataInicio);
@@ -137,7 +155,7 @@ const Relatorios: React.FC = () => {
     const bottlenecksMap: Record<string, number> = {};
 
     const linesSummary = idsLinhas.map(num => {
-      const regsDaLinha = registros.filter(r => extrairNumeroLinha(r.linha_producao) === num);
+      const regsDaLinha = registros.filter(r => resolverNumeroLinha(r) === num);
 
       let totalQty = 0;
       let totalDowntimeLinha = 0;
