@@ -206,6 +206,10 @@ const App: React.FC = () => {
         if ((dbSet.has('relatorio_consumo_agua') || dbSet.has('relatorio_consumo_agua_sku') || dbSet.has('relatorios')) && !dbSet.has('relatorio_consumo_agua_envasada')) {
           dbSet.add('relatorio_consumo_agua_envasada');
         }
+        // Herda Boletim 2 para quem j? tem acesso ao Boletim com IA/Pro/Turno (evita tela oculta ap?s atualiza??o)
+        if ((dbSet.has('relatorio_boletim_ai') || dbSet.has('relatorio_boletim_pro') || dbSet.has('relatorio_boletim')) && !dbSet.has('relatorio_boletim2')) {
+          dbSet.add('relatorio_boletim2');
+        }
         setScreenPermissions(dbSet);
         return;
       }
