@@ -117,7 +117,7 @@ const RelatorioBoletimAI: React.FC = () => {
           .order('data_registro', { ascending: true })
       ]);
 
-      if (linesData.data) setLinhas(linesData.data.filter(l => /^linha\s/i.test(l.nome)));
+      if (linesData.data) setLinhas(linesData.data);
       if (produtosData.data) {
         setProdutos(produtosData.data);
         const map: Record<string, any> = {};
