@@ -108,14 +108,29 @@ const RelatorioBoletimAI: React.FC = () => {
   const fetchRelatorioData = async () => {
     setLoading(true);
     try {
-      const [linesData, produtosData, registrosData] = await Promise.all([
+      const [linesData, produtosData] = await Promise.all([
         supabase.from('linhas').select('*').order('nome'),
-        supabase.from('produtos').select('*'),
-        supabase.from('registros_producao').select('*')
+        supabase.from('produtos').select('*')
+      ]);
+
+      // Busca paginada para superar o limite padr?o de 1000 linhas do Supabase
+      const pageSize = 1000;
+      let allRegs: any[] = [];
+      let from = 0;
+      while (true) {
+        const { data, error } = await supabase
+          .from('registros_producao')
+          .select('*')
           .gte('data_registro', dataInicio)
           .lte('data_registro', dataFim)
           .order('data_registro', { ascending: true })
-      ]);
+          .range(from, from + pageSize - 1);
+        if (error) throw error;
+        if (!data || data.length === 0) break;
+        allRegs = allRegs.concat(data);
+        if (data.length < pageSize) break;
+        from += pageSize;
+      }
 
       if (linesData.data) setLinhas(linesData.data);
       if (produtosData.data) {
@@ -127,8 +142,7 @@ const RelatorioBoletimAI: React.FC = () => {
         });
         produtosMapRef.current = map;
       }
-      if (registrosData.error) throw registrosData.error;
-      setRegistros(registrosData.data || []);
+      setRegistros(allRegs);
       setInsights(''); // Limpa insights ao buscar novos dados
     } catch (err) {
       console.error("Erro na consolidação do relatório:", err);
@@ -355,8 +369,9 @@ const RelatorioBoletimAI: React.FC = () => {
       };
     });
 
-    const totalProduzidoGeral = linesSummary.reduce((acc, l) => acc + l.producaoTotal, 0);
-    const totalCapNominalGeral = linesSummary.reduce((acc, l) => acc + l.capNominal, 0);
+    // Totais sobre TODOS os registros filtrados do per?odo (fonte ?nica)
+    const totalProduzidoGeral = registrosFiltradosTurno.reduce((acc, r) => acc + (Number(r.quantidade_produzida) || 0), 0);
+    const totalCapNominalGeral = registrosFiltradosTurno.reduce((acc, r) => acc + (Number(r.capacidade_producao) || 0), 0);
     const avgEfficiency = totalCapNominalGeral > 0 ? (totalProduzidoGeral / totalCapNominalGeral) * 100 : 0;
 
     const factoryTotals = {
