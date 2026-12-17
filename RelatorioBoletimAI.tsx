@@ -46,12 +46,12 @@ interface Contato {
 
 const extrairNumeroLinha = (valor: string): string | null => {
   const s = String(valor || '').trim();
+  if (!s) return null;
   const m = s.match(/linha\s*0*(\d+)/i);
   if (m) return m[1];
   const onlyNum = s.match(/^0*(\d+)$/);
   if (onlyNum) return onlyNum[1];
-  const anyNum = s.match(/\b0*(\d+)\b/);
-  return anyNum ? anyNum[1] : null;
+  return null;
 };
 
 const limparMarkdown = (texto: string): string => {
@@ -227,10 +227,21 @@ const RelatorioBoletimAI: React.FC = () => {
       const n = extrairNumeroLinha(l.nome);
       if (n) linhaIdToNum[l.id] = n;
     });
+
     const resolverNumeroLinha = (r: any): string | null => {
+      // 1) tenta pelo nome/texto da linha_producao
       const n = extrairNumeroLinha(r.linha_producao);
       if (n) return n;
+      // 2) se linha_producao guarda o ID da linha
+      if (r.linha_producao && linhaIdToNum[r.linha_producao]) return linhaIdToNum[r.linha_producao];
+      // 3) tenta pelo linha_id
       if (r.linha_id && linhaIdToNum[r.linha_id]) return linhaIdToNum[r.linha_id];
+      // 4) tenta casar linha_producao com nome exato de alguma linha
+      if (r.linha_producao) {
+        const regNome = String(r.linha_producao).toUpperCase().trim();
+        const found = linhas.find(l => String(l.nome || '').toUpperCase().trim() === regNome);
+        if (found) return extrairNumeroLinha(found.nome);
+      }
       return null;
     };
 

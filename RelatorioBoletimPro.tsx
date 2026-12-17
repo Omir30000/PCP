@@ -238,21 +238,28 @@ const RelatorioBoletimPro: React.FC = () => {
 
   const extrairNumeroLinha = (valor: string): string | null => {
     const s = String(valor || '').trim();
+    if (!s) return null;
     const m = s.match(/linha\s*0*(\d+)/i);
     if (m) return m[1];
     const onlyNum = s.match(/^0*(\d+)$/);
     if (onlyNum) return onlyNum[1];
-    const anyNum = s.match(/\b0*(\d+)\b/);
-    return anyNum ? anyNum[1] : null;
+    return null;
   };
 
   const analytics = useMemo(() => {
     const linhaIdToNum: Record<string, string> = {};
     linhas.forEach(l => { const n = extrairNumeroLinha(l.nome); if (n) linhaIdToNum[l.id] = n; });
+
     const resolverNumeroLinha = (r: any): string | null => {
       const n = extrairNumeroLinha(r.linha_producao);
       if (n) return n;
+      if (r.linha_producao && linhaIdToNum[r.linha_producao]) return linhaIdToNum[r.linha_producao];
       if (r.linha_id && linhaIdToNum[r.linha_id]) return linhaIdToNum[r.linha_id];
+      if (r.linha_producao) {
+        const regNome = String(r.linha_producao).toUpperCase().trim();
+        const found = linhas.find(l => String(l.nome || '').toUpperCase().trim() === regNome);
+        if (found) return extrairNumeroLinha(found.nome);
+      }
       return null;
     };
 
