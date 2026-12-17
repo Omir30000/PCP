@@ -249,15 +249,15 @@ const RelatorioDowntimePorMaquina: React.FC = () => {
             }))
             .sort((a, b) => b.ocorrencias - a.ocorrencias);
 
-        const top3Motivos = Object.entries(byMotivoCount)
+        const top3Motivos = Object.entries(byMotivoMin)
             .sort((a, b) => b[1] - a[1])
             .slice(0, 3)
-            .map(([name, count]) => ({ name, count }));
+            .map(([name, minutos]) => ({ name, minutos }));
 
-        const top3Tipos = Object.entries(byTipoCount)
+        const top3Tipos = Object.entries(byTipoMin)
             .sort((a, b) => b[1] - a[1])
             .slice(0, 3)
-            .map(([name, count]) => ({ name, count }));
+            .map(([name, minutos]) => ({ name, minutos }));
 
         return {
             totalParadas,
@@ -452,7 +452,7 @@ const RelatorioDowntimePorMaquina: React.FC = () => {
                                                     {mot.name}
                                                 </span>
                                             </div>
-                                            <span className="text-[9px] font-black text-slate-400">{mot.count}x</span>
+                                            <span className="text-[9px] font-black text-slate-400">{(mot.minutos || 0).toFixed(0)} min</span>
                                         </div>
                                     ))
                                 ) : (
@@ -478,7 +478,7 @@ const RelatorioDowntimePorMaquina: React.FC = () => {
                                                     {tipo.name}
                                                 </span>
                                             </div>
-                                            <span className="text-[9px] font-black text-slate-400">{tipo.count}x</span>
+                                            <span className="text-[9px] font-black text-slate-400">{(tipo.minutos || 0).toFixed(0)} min</span>
                                         </div>
                                     ))
                                 ) : (

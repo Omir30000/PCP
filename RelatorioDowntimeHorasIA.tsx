@@ -216,15 +216,15 @@ const RelatorioDowntimeHorasIA: React.FC = () => {
             }))
             .sort((a, b) => b.ocorrencias - a.ocorrencias);
 
-        const top3Equipamentos = Object.entries(byEquipamentoCount)
+        const top3Equipamentos = Object.entries(byEquipamentoMin)
             .sort((a, b) => b[1] - a[1])
             .slice(0, 3)
-            .map(([name, count]) => ({ name, count }));
+            .map(([name, minutos]) => ({ name, minutos }));
 
-        const top3Motivos = Object.entries(byMotivoCount)
+        const top3Motivos = Object.entries(byMotivoMin)
             .sort((a, b) => b[1] - a[1])
             .slice(0, 3)
-            .map(([name, count]) => ({ name, count }));
+            .map(([name, minutos]) => ({ name, minutos }));
 
         return {
             totalManutencoes,
@@ -395,7 +395,7 @@ const RelatorioDowntimeHorasIA: React.FC = () => {
                                                     {equip.name}
                                                 </span>
                                             </div>
-                                            <span className="text-[9px] font-black text-slate-400">{equip.count}x</span>
+                                            <span className="text-[9px] font-black text-slate-400">{(equip.minutos || 0).toFixed(0)} min</span>
                                         </div>
                                     ))
                                 ) : (
@@ -421,7 +421,7 @@ const RelatorioDowntimeHorasIA: React.FC = () => {
                                                     {mot.name}
                                                 </span>
                                             </div>
-                                            <span className="text-[9px] font-black text-slate-400">{mot.count}x</span>
+                                            <span className="text-[9px] font-black text-slate-400">{(mot.minutos || 0).toFixed(0)} min</span>
                                         </div>
                                     ))
                                 ) : (

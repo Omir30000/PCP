@@ -308,11 +308,11 @@ const RelatoriosDowntimeHoras: React.FC = () => {
 
         const mttrHoras = totalStopsCount > 0 ? (totalDowntimeMin / totalStopsCount) / 60 : 0;
 
-        // Detecção de Top 3 Equipamentos Críticos (Por Frequência - Ignorando Programadas)
-        const topEquipments = Object.entries(byEquipmentCount)
+        // Top 3 Equipamentos Cr?ticos por TEMPO PARADO (ignorando programadas)
+        const topEquipments = Object.entries(byEquipmentMin)
             .sort((a, b) => b[1] - a[1])
             .slice(0, 3)
-            .map(([name, count]) => ({ name, count }));
+            .map(([name, minutos]) => ({ name, minutos }));
 
         return {
             totalDowntimeHoras: totalDowntimeHoras || 0,
@@ -467,7 +467,7 @@ const RelatoriosDowntimeHoras: React.FC = () => {
                                                 </span>
                                             </div>
                                             <span className="text-[9px] font-black text-slate-400 group-hover:text-slate-600 transition-colors">
-                                                {equip.count} paradas
+                                                {(equip.minutos || 0).toFixed(0)} min
                                             </span>
                                         </div>
                                     ))

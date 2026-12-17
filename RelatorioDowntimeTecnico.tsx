@@ -92,7 +92,7 @@ const RelatorioDowntimeTecnico: React.FC = () => {
     let totalNominal = 0;
     const byType: Record<string, number> = {};
     const detailedFailures: any[] = [];
-    const equipCount: Record<string, number> = {};
+    const equipMin: Record<string, number> = {};
 
     registros.forEach(reg => {
       const paradasRaw = reg.paradas;
@@ -118,7 +118,7 @@ const RelatorioDowntimeTecnico: React.FC = () => {
           const mObj = maquinas.find(m => m.id === p.maquina_id);
           const equipName = p.maquina || (mObj ? mObj.nome : (p.equipamento || 'GERAL'));
           const fullEquipName = `${equipName} (${reg.linhas?.nome || 'N/A'})`;
-          equipCount[fullEquipName] = (equipCount[fullEquipName] || 0) + 1;
+          equipMin[fullEquipName] = (equipMin[fullEquipName] || 0) + dur;
         }
 
         const mObj = maquinas.find(m => m.id === p.maquina_id);
@@ -169,10 +169,11 @@ const RelatorioDowntimeTecnico: React.FC = () => {
       return { type: typeName, failures };
     });
 
-    const topEquipments = Object.entries(equipCount)
+    // Top 3 por TEMPO PARADO (minutos), n?o por n?mero de paradas
+    const topEquipments = Object.entries(equipMin)
       .sort((a, b) => b[1] - a[1])
       .slice(0, 3)
-      .map(([name, count]) => ({ name, count }));
+      .map(([name, minutos]) => ({ name, minutos: Number(minutos) || 0 }));
 
     const equipmentDetails = topEquipments.map(eq => {
       const [equipName, linhaPart] = eq.name.split(' (');
@@ -197,7 +198,7 @@ const RelatorioDowntimeTecnico: React.FC = () => {
         }))
         .sort((a, b) => a.data.localeCompare(b.data));
 
-      return { name: eq.name, count: eq.count, days };
+      return { name: eq.name, minutos: eq.minutos, count: days.reduce((s, d) => s + d.totalStops, 0), days };
     });
 
     return {
@@ -357,7 +358,7 @@ const RelatorioDowntimeTecnico: React.FC = () => {
                     </span>
                     <span className="text-[10px] font-bold text-slate-300 truncate max-w-[100px] uppercase">{equip.name}</span>
                   </div>
-                  <span className="text-[8px] font-black text-slate-600 uppercase">{equip.count} paradas</span>
+                  <span className="text-[8px] font-black text-slate-600 uppercase">{(equip.minutos || 0).toFixed(0)} min</span>
                 </div>
               ))}
             </div>
@@ -630,7 +631,7 @@ const RelatorioDowntimeTecnico: React.FC = () => {
                   </div>
                   <div>
                     <h4 className="text-xs font-black text-white uppercase tracking-widest">{eq.name}</h4>
-                    <p className="text-[8px] font-bold text-slate-500 uppercase tracking-widest mt-0.5">{eq.count} paradas no total</p>
+                    <p className="text-[8px] font-bold text-slate-500 uppercase tracking-widest mt-0.5">{(eq.minutos || 0).toFixed(0)} min no total</p>
                   </div>
                 </div>
                 <span className="text-[9px] font-black text-slate-600 uppercase">{eq.days.length} dias com ocorrências</span>

@@ -242,19 +242,18 @@ const RelatoriosDowntime: React.FC = () => {
     // Indicadores de Manutenção
     const mttr = totalStopsCount > 0 ? totalDowntime / totalStopsCount : 0;
 
-    // Detecção de Top 3 Equipamentos Críticos (Por Frequência - Ignorando Programadas)
-    // Recalcular byEquipmentCount apenas para não programadas se necessário, ou filtrar no final
-    const filteredByEquipmentCount: Record<string, number> = {};
+    // Top 3 Equipamentos Cr?ticos por TEMPO PARADO (ignorando programadas)
+    const filteredByEquipmentMin: Record<string, number> = {};
     detailedFailures.forEach(f => {
       if (f.tipo !== 'PARADA PROGRAMADA') {
-        filteredByEquipmentCount[f.equipamento] = (filteredByEquipmentCount[f.equipamento] || 0) + 1;
+        filteredByEquipmentMin[f.equipamento] = (filteredByEquipmentMin[f.equipamento] || 0) + f.duracao;
       }
     });
 
-    const topEquipments = Object.entries(filteredByEquipmentCount)
+    const topEquipments = Object.entries(filteredByEquipmentMin)
       .sort((a, b) => b[1] - a[1])
       .slice(0, 3)
-      .map(([name, count]) => ({ name, count }));
+      .map(([name, minutos]) => ({ name, minutos }));
 
     return {
       totalDowntime: totalDowntime || 0,
@@ -407,7 +406,7 @@ const RelatoriosDowntime: React.FC = () => {
                         </span>
                       </div>
                       <span className="text-[9px] font-black text-slate-400 group-hover:text-slate-600 transition-colors">
-                        {equip.count} paradas
+                        {(equip.minutos || 0)} min
                       </span>
                     </div>
                   ))
